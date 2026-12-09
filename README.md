@@ -4,13 +4,13 @@ Aplicação web para planejar, gerar, editar e validar as escalas semanais de um
 
 ## O que faz
 
-- **Equipe:** vendedoras e gerente com jornada contratual, mínimo operacional, jornada máxima, dias disponíveis e horários administrativos. Desativar uma pessoa não apaga o histórico.
-- **Preferências:** por dia (☀️ abertura, 🌤️ intermediário, 🌙 fechamento, 🏠 folga, 🔄 flexível), ⭐ para preferência forte e 🔒 para indisponibilidade obrigatória. Os pesos são configuráveis.
-- **Escala semanal:** edição por toque, trocas entre pessoas, folga fixa, turnos fixados, desfazer e refazer.
-- **Gerador automático:** respeita as regras obrigatórias, depois a cobertura mínima a cada 15 min (pausas e horário administrativo não contam), a jornada mínima, as preferências e o equilíbrio de domingos, sábados, aberturas e fechamentos.
-- **Validação:** cada regra tem origem (legal, coletiva, contratual, operacional, preferência), fonte, vigência e condição. Pontos controversos ficam como "a validar", com registro de quem validou. A ferramenta nunca declara a escala juridicamente aprovada.
-- **Histórico:** versões com comparação e restauração. As versões salvas manualmente são preservadas no limite de 40.
-- **Dados:** backup em JSON, escala em CSV e importação.
+Três telas, só para as vendedoras:
+
+- **Montar escala** (tela principal): grade com vendedoras nas linhas e dias nas colunas, mostrando horário, intervalo e folga. Tem botões para gerar a escala automaticamente, editar horários, trocar duas células, definir folga e salvar. As folgas definidas são mantidas quando a escala é gerada de novo.
+- **Preferências**: escolha um ícone (☀️ abertura, 🌤️ intermediário, 🌙 fechamento, 🏠 folga, 🔒 indisponível, 🔄 sem preferência) e toque nos dias. 🔒 é obrigatório; os outros são preferências usadas pelo gerador.
+- **Resultado**: horas por vendedora, folgas, aberturas, intermediários e fechamentos, além da cobertura de cada dia.
+
+O gerador e a conferência das regras de jornada, intervalo, repouso, domingos e cobertura mínima continuam valendo, e os conflitos aparecem com borda vermelha na grade. O cadastro da gerente fica guardado, mas fora da escala e da cobertura.
 
 ## Base jurídica (verificada em 09/12/2026)
 

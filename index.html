@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Escala da loja</title>
-<meta name="claude:search" content="Ferramenta para planejar, gerar, editar e validar escalas semanais de trabalho de uma loja de varejo em shopping. Cadastra equipe e preferências por dia e período, gera a escala automaticamente, permite trocas e edição de turnos por toque, mostra a cobertura por horário e confere regras trabalhistas, coletivas, contratuais e operacionais. Grade semanal de turnos, linha do tempo de cobertura, indicadores por pessoa e histórico de versões comparáveis, como um quadro de escala ou planejador de turnos.">
+<meta name="claude:search" content="Ferramenta simples para montar e ajustar a escala semanal das vendedoras de uma loja. Marca preferências por dia com ícones, gera a escala automaticamente e permite editar horários, trocar vendedoras e definir folgas tocando na grade. Mostra um resumo com horas, folgas, aberturas, fechamentos e cobertura, como um quadro de escala de turnos.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -168,6 +168,28 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 ul.plain{list-style:none;margin:0;padding:0}
 .src a{word-break:break-word}
 pre{white-space:pre-wrap;word-break:break-all;background:var(--soft);padding:10px;border-radius:8px;max-height:260px;overflow:auto;font-size:12px}
+.modes{display:flex;flex-wrap:wrap;gap:6px}
+.btn.mode[aria-pressed=true]{border:2px solid var(--acc);background:var(--accs)}
+.nw{white-space:nowrap}
+.hint{color:var(--mut);font-size:15px;margin:0 0 12px}
+.cell.sel{outline:3px solid var(--acc);outline-offset:1px}
+.palette{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pal{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:6px 14px;border-radius:12px;border:1px solid var(--c2);background:var(--card);font-weight:600;cursor:pointer}
+.pal span{font-size:22px}
+.pal[aria-pressed=true]{border:2px solid var(--ink);background:var(--soft)}
+.pal.unav[aria-pressed=true]{border-color:var(--acc);background:var(--accs)}
+.ptab{min-width:700px;table-layout:fixed}.ptab th{text-align:center}.ptab th:first-child,.ptab td:first-child{width:170px;text-align:left;position:sticky;left:0;background:var(--bg);z-index:1}
+.ptab td{padding:3px;border-bottom:1px solid var(--line)}
+.pc{width:100%;min-height:62px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;gap:2px}
+.pc:hover{border-color:var(--ink)}.pc small{font-size:11px;color:var(--mut)}
+.pc[class*=" t-"]{background:var(--card);border-color:var(--c2)}.pc.t-unav{background:var(--accs);border-color:var(--acc)}
+.nm{border:0;background:none;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0}.nm .i{width:16px;height:16px;color:var(--mut)}
+.covd{display:grid;grid-template-columns:90px minmax(0,1fr) minmax(0,1.4fr);gap:6px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.covd small{display:block;color:var(--mut);font-size:13px}.covd .bad{color:var(--acc);font-weight:700}
+.res tr.tot td{border-top:2px solid var(--ink)}
+.foot{margin-top:22px}
+details summary{cursor:pointer;min-height:40px;display:flex;align-items:center}
+@media(max-width:600px){.covd{grid-template-columns:70px minmax(0,1fr)}.covd .strip{grid-column:1/-1}#t-escala .bar{gap:6px}#t-escala .bar .btn{padding:6px 10px;font-size:14px;gap:5px}#t-escala .bar .sp{display:none}.modes{flex-wrap:nowrap}.gridw th:first-child,.gridw td:first-child{width:78px}.gridw{min-width:860px}.cell{padding:6px}.cell .t{font-size:13px}.cell .b,.cell .w{font-size:12px}.ptab th:first-child,.ptab td:first-child{width:96px}.ptab{min-width:600px}.pal{padding:6px 10px;font-size:14px}}
 @media(max-width:600px){header.top{position:static}.topin .lbl{display:none}.brand{font-size:20px;flex-basis:100%}.pi{width:36px;height:36px;font-size:16px}.picons{gap:2px}.prow{grid-template-columns:36px minmax(0,1fr)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.grow{grid-template-columns:84px minmax(0,1fr)}.wk b{min-width:120px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -205,21 +227,14 @@ pre{white-space:pre-wrap;word-break:break-all;background:var(--soft);padding:10p
    <button class="ib" data-act="wkNext" title="Próxima semana" aria-label="Próxima semana"><svg class="i"><use href="#i-r"/></svg></button>
   </div>
   <button class="btn sm ghost" data-act="undo" title="Desfazer a última alteração"><svg class="i"><use href="#i-undo"/></svg><span class="lbl">Desfazer</span></button>
-  <button class="btn sm ghost" data-act="redo" title="Refazer"><svg class="i"><use href="#i-redo"/></svg><span class="lbl">Refazer</span></button>
   <div class="sv loc" id="sv"><i></i><span>Salvo neste navegador</span></div>
  </div>
  <nav class="tabs" id="tabs" aria-label="Áreas"></nav>
 </header>
 <main>
- <section id="t-visao"></section>
- <section id="t-escala" hidden></section>
+ <section id="t-escala"></section>
  <section id="t-preferencias" hidden></section>
- <section id="t-cobertura" hidden></section>
- <section id="t-indicadores" hidden></section>
- <section id="t-validacao" hidden></section>
- <section id="t-equipe" hidden></section>
- <section id="t-config" hidden></section>
- <section id="t-historico" hidden></section>
+ <section id="t-resultado" hidden></section>
 </main>
 <div id="toasts" aria-live="polite"></div>
 <div id="modal"></div>
@@ -247,9 +262,10 @@ const DAYSL=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 const VERIF='09/12/2026';
 const phaseOf=iso=>iso<'2026-12-16'?44:iso<'2027-12-16'?42:40;
 const worked=x=>x.fim-x.ini-(x.brk||0);
-const PREFS=[['open','☀️','Abertura'],['mid','🌤️','Intermediário'],['close','🌙','Fechamento'],['off','🏠','Folga'],['flex','🔄','Flexível'],['unav','🔒','Indisponível']];
+const PREFS=[['open','☀️','Abertura'],['mid','🌤️','Intermediário'],['close','🌙','Fechamento'],['off','🏠','Folga'],['unav','🔒','Indisponível'],['none','🔄','Sem preferência']];
 const PREFI=Object.fromEntries(PREFS.map(x=>[x[0],x]));
-const TABS=[['visao','Visão geral'],['escala','Escala semanal'],['preferencias','Preferências'],['cobertura','Cobertura'],['indicadores','Indicadores'],['validacao','Validação'],['equipe','Equipe'],['config','Configurações'],['historico','Histórico']];
+const TABS=[['escala','Montar escala'],['preferencias','Preferências'],['resultado','Resultado']];
+const TABS_OLD=[['visao','Visão geral'],['escala','Escala semanal'],['preferencias','Preferências'],['cobertura','Cobertura'],['indicadores','Indicadores'],['validacao','Validação'],['equipe','Equipe'],['config','Configurações'],['historico','Histórico']];
 
 /* ================= estado inicial (exemplo) ================= */
 function seed(){
@@ -268,10 +284,10 @@ function seed(){
  const P=(t=null,f=false)=>({t,f});
  const mk=(id,nome,pref,extra={})=>Object.assign({id,nome,cargo:'vendedora',ativo:true,contrato:null,minOp:35,maxH:null,dias:[1,1,1,1,1,1,1],restr:[],pref,consec:true,dom:true,fer:true,art386:true,h824:false,obs:'',adm:[],contaCob:true},extra);
  const staff=[
-  mk('v1','V1',[P('open'),P('off'),P('mid'),P('unav'),P('close'),P('flex'),P('off')]),
-  mk('v2','V2',[P('close'),P('close'),P(),P(),P('close',true),P('off',true),P('flex')]),
+  mk('v1','V1',[P('open'),P('off'),P('mid'),P('unav'),P('close'),P(),P('off')]),
+  mk('v2','V2',[P('close'),P('close'),P(),P(),P('close',true),P('off',true),P()]),
   mk('v3','V3',[P('open',true),P('open'),P('off',true),P('open'),P(),P(),P()],{restr:[{d:1,ini:1140,fim:1320}]}),
-  mk('v4','V4',[P('off'),P('off'),P(),P('close'),P(),P('close'),P('flex')]),
+  mk('v4','V4',[P('off'),P('off'),P(),P('close'),P(),P('close'),P()]),
   mk('v5','V5',[P('open'),P('open'),P('open'),P(),P('mid'),P(),P('off')]),
   mk('g1','Gerente',[P(),P(),P(),P(),P(),P(),P('off',true)],{cargo:'gerente',minOp:35,dias:[1,1,1,1,1,1,0],adm:[0,1,2,3,4].map(d=>({d,ini:600,fim:720})),consec:false})];
  const s={schema:1,updatedAt:0,cur:mondayOf(addD(isoD(new Date()),7)),weeks:{},versions:[],staff,
@@ -291,6 +307,7 @@ function migrate(s){
  (s.staff||[]).forEach(p=>{for(const k of ['restr','adm'])p[k]=p[k]||[];p.pref=p.pref||Array.from({length:7},()=>({t:null,f:false}));p.dias=p.dias||[1,1,1,1,1,1,1];if(p.contaCob==null)p.contaCob=true;if(p.art386==null)p.art386=true});
  if(!s.cur)s.cur=d.cur;
  if(s.seed==null)s.seed=false;
+ (s.staff||[]).forEach(p=>p.pref.forEach(x=>{if(x&&(x.t==='flex'||x.t==='none'))x.t=null}));
  if(s.config.cct.status==='verificada'&&!s.config.val.cct)s.config.cct.status='nao_verificada';
  return s;
 }
@@ -383,7 +400,9 @@ const wkShifts=wk=>(S.weeks[wk]&&S.weeks[wk].shifts)||[];
 const wkOff=wk=>(S.weeks[wk]&&S.weeks[wk].off)||[];
 function setWeek(wk,shifts,off){S.weeks[wk]={shifts,off:off??wkOff(wk),at:Date.now()}}
 const ordered=arr=>arr.slice().sort((a,b)=>(a.cargo==='gerente')-(b.cargo==='gerente'));
-function staffFor(wk,shifts){shifts=shifts||wkShifts(wk);return ordered(S.staff.filter(p=>p.ativo||shifts.some(x=>x.s===p.id)))}
+/* A escala cuida só das vendedoras; o cadastro da gerente é mantido, mas fora da escala e da cobertura. */
+const isVend=p=>p.cargo!=='gerente';
+function staffFor(wk,shifts){shifts=shifts||wkShifts(wk);return ordered(S.staff.filter(p=>isVend(p)&&(p.ativo||shifts.some(x=>x.s===p.id))))}
 function weekInfo(wk){
  const days=[0,1,2,3,4,5,6].map(d=>{const iso=addD(wk,d);const fer=S.config.feriados.find(f=>f.d===iso);let[o,c]=S.config.open[d]||[null,null];let closed=false;
   if(fer){if(!fer.aberta)closed=true;else if(fer.ini!=null&&fer.fim!=null){o=fer.ini;c=fer.fim}}
@@ -405,10 +424,10 @@ function kindOf(x,day){if(!x)return null;const o=x.ini<=day.o,c=x.fim>=day.c;ret
 const KI={open:'☀️',close:'🌙',mid:'🌤️',both:'☀️🌙'};
 const KN={open:'Abertura',close:'Fechamento',mid:'Intermediário',both:'Dia todo'};
 function prefSat(p,d,x,day){
- const pr=p.pref[d];if(!pr||!pr.t||pr.t==='unav')return null;
+ const pr=p.pref[d];if(!pr||!pr.t||pr.t==='unav'||pr.t==='flex'||pr.t==='none')return null;
  const k=kindOf(x,day);const t=pr.t;
  let ok=t==='flex'?true:t==='off'?!x:t==='open'?(k==='open'||k==='both'):t==='close'?(k==='close'||k==='both'):t==='mid'?k==='mid':false;
- const w=t==='flex'?S.config.pesos.flex:pr.f?S.config.pesos.forte:S.config.pesos.moderada;
+ const w=S.config.pesos.moderada;
  return{ok,w,t,f:pr.f};
 }
 const restrHit=(p,d,x)=>p.restr.find(r=>r.d===d&&r.ini<x.fim&&r.fim>x.ini);
@@ -532,7 +551,7 @@ function capacity(wk){
 /* ================= gerador ================= */
 function generate(wk,keepFixed=true){
  const wi=weekInfo(wk),C=S.config,min=C.minCov,cur=wkShifts(wk),off=wkOff(wk);
- const ppl=ordered(S.staff.filter(p=>p.ativo));
+ const ppl=ordered(S.staff.filter(p=>p.ativo&&isVend(p)));
  const opts=ppl.map(p=>wi.days.map(day=>{
   const fx=keepFixed&&cur.find(x=>x.s===p.id&&x.d===day.d&&x.fix);
   const mk=x=>{if(!x)return null;const o={...x,w:worked(x),sl:covSlots(p,x,day),k:kindOf(x,day)};const pr=prefSat(p,day.d,x,day);o.pp=pr&&!pr.ok?pr.w*60:0;o.fer=day.fer&&!C.cct.feriados?3000:0;return o};
@@ -652,91 +671,62 @@ const QUESTS=[
  {k:'h824',t:'Jornada de até 8h24 (fase de 42h)',d:'Prevista na liminar das ADIs 8041/8042 para quem não tem norma coletiva sobre a distribuição das 42h. Mérito pendente no Plenário presencial; há ainda a ADI 8051 (CNI) contra o Decreto e a Portaria.'}];
 
 /* ================= render ================= */
-let tab='visao',covDay=0,cmpSel=null;
+let tab='escala',mode='edit',swapSel=null,palette='open';
 function render(){
- const wi=weekInfo(S.cur);
  $('#wkLabel').textContent=fmtD(S.cur)+' – '+fmtDY(addD(S.cur,6));
  const A=analyze(S.cur);
- $('#tabs').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${l}${k==='validacao'&&A.n.erro?`<span class="n">${A.n.erro}</span>`:''}</a>`).join('');
+ $('#tabs').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${l}${k==='resultado'&&A.n.erro?`<span class="n">${A.n.erro}</span>`:''}</a>`).join('');
  TABS.forEach(([k])=>{$('#t-'+k).hidden=k!==tab});
- ({visao:rVisao,escala:rEscala,preferencias:rPref,cobertura:rCob,indicadores:rInd,validacao:rVal,equipe:rEquipe,config:rConfig,historico:rHist})[tab](A,wi);
+ ({escala:rEscala,preferencias:rPref,resultado:rRes})[tab](A,A.wi);
 }
-function weekBadge(wi){return wi.trans?`<span class="sev pendente">Semana de transição 44h → 42h</span>`:`<span class="sev info">Limite ${wi.lim}h · ${wi.rest} repouso${wi.rest>1?'s':''}</span>`}
-
-function rVisao(A,wi){
- const st=globalStatus(A),cap=capacity(S.cur);const vend=A.ppl.filter(p=>p.cargo!=='gerente');
- const hv=vend.reduce((s,p)=>s+A.per[p.id].h,0);const below=vend.filter(p=>p.minOp&&A.per[p.id].h<p.minOp*60).length;
- const hasShifts=A.shifts.length>0;
- $('#t-visao').innerHTML=`
- <div class="bar"><h1 style="margin-right:auto">Semana de ${fmtD(S.cur)}</h1>${weekBadge(wi)}</div>
- ${hasShifts?'':`<div class="empty"><p>Ainda não há escala para esta semana.</p><button class="btn pri" data-act="gen">${ic('wand')}Gerar escala</button> <button class="btn" data-act="copyPrev">${ic('copy')}Copiar semana anterior</button></div>`}
- <div class="banner ${st.cls}"><div><h3>${esc(st.t)}</h3><p>${esc(st.d)}</p><a href="#validacao">Ver validação</a></div></div>
- <div class="grid3">
-  <div class="kpi ${A.defMin?'bad':''}"><div class="v">${A.defMin?hh(A.defMin):'100%'}</div><small>${A.defMin?'de funcionamento abaixo do mínimo de '+A.min+' pessoas':'do funcionamento com '+A.min+' ou mais pessoas'}</small></div>
-  <div class="kpi ${A.n.erro?'bad':''}"><div class="v">${A.n.erro}</div><small>conflitos · ${A.n.alerta} alertas · ${A.n.pendente} a validar</small></div>
-  <div class="kpi"><div class="v">${hh(hv)}</div><small>de vendedoras na semana${below?` · ${below} abaixo do mínimo operacional`:''}</small></div>
-  <div class="kpi"><div class="v">${Math.round(A.prefPct)}%</div><small>das preferências atendidas (por peso)</small></div>
- </div>
- <div class="grid2" style="margin-top:16px">
-  <div class="card"><h3>Capacidade da equipe</h3>
-   <p>Para manter ${A.min} pessoas do início ao fim de cada dia, com os turnos cadastrados, são precisos pelo menos <b>${cap.dem} turnos</b> na semana.</p>
-   <p>Com ${cap.rest} repouso${cap.rest>1?'s':''} semanais, as vendedoras oferecem até <b>${cap.supV} turnos</b>${S.config.mgrMode==='gerente_conta'?` e, com a gerente, <b>${cap.sup}</b>`:' (a gerente não conta na cobertura pela configuração)'}.</p>
-   <p>${(S.config.mgrMode==='gerente_conta'?cap.sup:cap.supV)>=cap.dem?'A equipe é suficiente em número de turnos; a distribuição ainda depende de pausas e preferências.':'<b style="color:var(--acc)">A equipe não basta para a cobertura mínima em todos os horários.</b> Opções: contar a gerente na cobertura, reforçar a equipe, rever o mínimo em horários de pouco movimento ou, se houver convenção coletiva, um regime compensatório.'}</p></div>
-  <div class="card"><h3>Base jurídica</h3>
-   <p>Fase: <b>${wi.trans?'transição (44h até 15/12, 42h a partir de 16/12)':wi.lim+'h semanais'}</b>. Normas verificadas em ${VERIF}: EC 141/2026, Decreto 13.173/2026, Portaria MTE 2.041/2026 (retificada em 25/11/2026), liminar do STF nas ADIs 8041/8042, CLT, Lei 605/1949 e Lei 10.101/2000.</p>
-   <p>Convenção coletiva: <b>${S.config.val.cct?'verificada por '+esc(S.config.val.cct.por)+' em '+esc(S.config.val.cct.em):'não verificada'}</b>${S.config.cct.local?' ('+esc(S.config.cct.local)+')':' — informe a localidade em Configurações'}.</p>
-   <p class="note">O sistema aponta conflitos e pendências; não substitui a validação de um profissional jurídico ou do sindicato.</p></div>
- </div>
- <h3 style="margin-top:22px">Principais pontos</h3>
- <div class="card">${A.issues.filter(i=>i.sev!=='info').slice(0,8).map(issueHTML).join('')||'<p>Nada a apontar.</p>'}</div>
- ${firstRun||S.staff.some(p=>/^V\d$/.test(p.nome))?'<p class="sample">Equipe, preferências e restrições iniciais são de exemplo (V1–V5 e Gerente). Troque pelos dados reais em Equipe e Preferências; o histórico é mantido.</p>':''}`;
-}
-
+const brkTxt=x=>x.brk?`Intervalo <span class="nw">${hm(x.bi)}–${hm(x.bi+x.brk)}</span>`:'Sem intervalo';
 function cellHTML(A,p,d){
- const day=A.wi.days[d],Q=A.per[p.id],x=Q.sh[d];const iss=A.issues.filter(i=>i.s===p.id&&i.d===d);
- const err=iss.some(i=>i.sev==='erro'),wrn=iss.some(i=>i.sev==='alerta');
- const pr=prefSat(p,d,x,day);const pref=p.pref[d]&&p.pref[d].t;
- const pf=pref?`<span class="pf ${pr&&!pr.ok?'no':''}" title="Preferência: ${PREFI[pref][2]}${p.pref[d].f?' (forte)':''}${pr?(pr.ok?' — atendida':' — não atendida'):''}">${PREFI[pref][1]}${p.pref[d].f?'⭐':''}</span>`:'';
+ const day=A.wi.days[d],Q=A.per[p.id],x=Q.sh[d];
+ const iss=A.issues.filter(i=>i.s===p.id&&i.d===d&&(i.sev==='erro'||i.sev==='alerta'));
+ const err=iss.some(i=>i.sev==='erro'),wrn=!err&&iss.length>0;
+ const pref=p.pref[d]&&PREFI[p.pref[d].t]?p.pref[d].t:null;const pr=prefSat(p,d,x,day);
+ const pf=pref?`<span class="pf ${pr&&!pr.ok?'no':''}" title="Preferência: ${PREFI[pref][2]}${pr?(pr.ok?' (atendida)':' (não atendida)'):''}">${PREFI[pref][1]}</span>`:'';
+ const sel=swapSel&&swapSel.s===p.id&&swapSel.d===d?' sel':'';
  const fixedOff=wkOff(A.wk).includes(p.id+':'+d);
- const lbl=`${p.nome}, ${DAYSL[d]}: ${x?hm(x.ini)+' a '+hm(x.fim):'folga'}${err?', com conflito':''}. Toque para editar.`;
- if(!x)return`<button class="cell off ${err?'err':''}" data-act="cell" data-s="${p.id}" data-d="${d}" aria-label="${esc(lbl)}" title="${esc(iss.map(i=>i.msg).join('\n')||'Adicionar turno ou manter folga')}"><span class="k">🏠</span><span class="t">Folga</span><span class="b">${fixedOff?'fixada':day.closed?'loja fechada':'+ adicionar turno'}</span>${pf}${fixedOff?`<span class="pin">${ic('pin')}</span>`:''}</button>`;
+ const lbl=`${p.nome}, ${DAYSL[d]}: ${x?hm(x.ini)+' a '+hm(x.fim):'folga'}${err?', com conflito':''}`;
+ const tip=iss.map(i=>i.msg).join('\n');
+ if(!x)return`<button class="cell off ${err?'err':''}${sel}" data-act="cell" data-s="${p.id}" data-d="${d}" aria-label="${esc(lbl)}" title="${esc(tip||'Folga')}"><span class="k">🏠</span><span class="t">Folga</span><span class="b">${day.closed?'loja fechada':fixedOff?'definida':''}</span>${pf}</button>`;
  const k=kindOf(x,day);
- return`<button class="cell on k-${k} ${err?'err':wrn?'wrn':''}" data-act="cell" data-s="${p.id}" data-d="${d}" aria-label="${esc(lbl)}" title="${esc(iss.map(i=>i.msg).join('\n')||KN[k])}"><span class="k">${KI[k]}</span><span class="t">${hm(x.ini)}–${hm(x.fim)}</span><span class="b">${x.brk?'pausa '+hm(x.bi)+' ('+(x.brk%60?x.brk+'min':hh(x.brk))+')':'sem pausa'}</span><span class="w">${hh(worked(x))}</span>${pf}${x.fix?`<span class="pin" title="Fixado: mantido ao gerar">${ic('pin')}</span>`:''}</button>`;
+ return`<button class="cell on k-${k} ${err?'err':wrn?'wrn':''}${sel}" data-act="cell" data-s="${p.id}" data-d="${d}" aria-label="${esc(lbl)}" title="${esc(tip||KN[k])}"><span class="k">${KI[k]}</span><span class="t">${hm(x.ini)}–${hm(x.fim)}</span><span class="b">${brkTxt(x)}</span><span class="w">${hh(worked(x))}</span>${pf}</button>`;
 }
-function stripHTML(cv,min,day){return`<div class="strip" aria-hidden="true">${cv.c.map((k,i)=>`<i class="l${Math.min(k,4)} ${k<min?'d':''}" title="${hm(day.o+i*15)}: ${k}"></i>`).join('')}</div>`}
 function rEscala(A,wi){
+ const hint={edit:'Toque em um horário para editá-lo, ou em uma folga para colocar um horário.',
+  swap:swapSel?`Agora toque na célula que vai trocar com ${esc(P(swapSel.s).nome)} (${DAYSL[swapSel.d]}). Toque de novo na mesma para cancelar.`:'Toque na primeira célula e depois na segunda: os horários (ou folgas) trocam de lugar.',
+  off:'Toque em um dia para transformá-lo em folga. Folgas definidas aqui são mantidas quando a escala é gerada de novo; toque outra vez para liberar.'}[mode];
  $('#t-escala').innerHTML=`
- <div class="bar"><h2 style="margin:0 auto 0 0">Escala semanal</h2>${weekBadge(wi)}</div>
  <div class="bar">
-  <button class="btn pri" data-act="gen" title="Gerar a escala automaticamente, mantendo turnos e folgas fixados">${ic('wand')}Gerar escala</button>
-  <button class="btn" data-act="saveVer" title="Guardar esta escala no histórico">${ic('save')}Salvar versão</button>
-  <button class="btn" data-act="copyPrev" title="Copiar os turnos da semana anterior">${ic('copy')}Copiar semana anterior</button>
-  <button class="btn" data-act="csv" title="Exportar a escala em CSV">${ic('down')}CSV</button>
+  <button class="btn pri" data-act="gen" title="Gerar a escala automaticamente. Folgas definidas são mantidas.">${ic('wand')}Gerar escala</button>
+  <div class="modes" role="group" aria-label="Ação ao tocar na grade">
+   <button class="btn mode" data-act="mode" data-m="edit" aria-pressed="${mode==='edit'}">${ic('edit')}Editar horários</button>
+   <button class="btn mode" data-act="mode" data-m="swap" aria-pressed="${mode==='swap'}">${ic('swap')}Trocar</button>
+   <button class="btn mode" data-act="mode" data-m="off" aria-pressed="${mode==='off'}">${ic('home')}Definir folga</button>
+  </div>
   <span class="sp"></span>
-  <button class="btn ghost" data-act="clearWeek" title="Apagar os turnos não fixados desta semana">${ic('trash')}Limpar</button>
+  <button class="btn" data-act="saveNow" title="Salvar a escala desta semana">${ic('save')}Salvar</button>
  </div>
- <div class="scroll"><table class="gridw"><thead><tr><th>Equipe</th>${wi.days.map(day=>`<th class="${day.closed?'cl':''}">${DAYS[day.d]} ${fmtD(day.iso)}<small>${day.fer?esc(day.fer.n)+' · ':''}${day.closed?'fechada':hm(day.o)+'–'+hm(day.c)}</small></th>`).join('')}<th>Horas</th></tr></thead><tbody>
- ${A.ppl.map(p=>{const Q=A.per[p.id];const lim=wi.lim*60;const pct=Math.min(100,Q.h/lim*100);const bad=A.issues.some(i=>i.s===p.id&&i.d==null&&i.sev==='erro');
-  return`<tr><td class="who"><b>${esc(p.nome)}</b><small>${p.cargo==='gerente'?'Gerente':'Vendedora'}${p.ativo?'':' · inativa'}</small></td>${[0,1,2,3,4,5,6].map(d=>`<td>${cellHTML(A,p,d)}</td>`).join('')}
-  <td class="hrs ${bad?'bad':''}"><b>${hh(Q.h)}</b><small>${7-Q.dias} folga${7-Q.dias===1?'':'s'}</small><div class="meter" title="Horas sobre o limite de ${wi.lim}h; marca vermelha = mínimo operacional"><i style="width:${pct}%"></i>${p.minOp?`<u style="left:${Math.min(100,p.minOp*60/lim*100)}%"></u>`:''}</div></td></tr>`}).join('')}
- <tr><td class="who"><b>Cobertura</b><small>mín. ${A.min} por 15 min</small></td>${wi.days.map((day,d)=>`<td>${day.closed?'<div class="cvt">—</div>':`<div class="cvt ${A.defDay[d]?'bad':''}">${A.defDay[d]?hh(A.defDay[d])+' abaixo':'OK'}</div>${stripHTML(A.cov[d],A.min,day)}`}</td>`).join('')}<td></td></tr>
+ <p class="hint">${hint}</p>
+ ${A.ppl.length?`<div class="scroll"><table class="gridw"><thead><tr><th>Vendedora</th>${wi.days.map(day=>`<th class="${day.closed?'cl':''}">${DAYS[day.d]} ${fmtD(day.iso)}<small>${day.fer?esc(day.fer.n)+' · ':''}${day.closed?'fechada':hm(day.o)+'–'+hm(day.c)}</small></th>`).join('')}<th>Horas</th></tr></thead><tbody>
+ ${A.ppl.map(p=>{const Q=A.per[p.id];const bad=A.issues.some(i=>i.s===p.id&&i.d==null&&i.sev==='erro');
+  return`<tr><td class="who"><b>${esc(p.nome)}</b></td>${[0,1,2,3,4,5,6].map(d=>`<td>${cellHTML(A,p,d)}</td>`).join('')}<td class="hrs ${bad?'bad':''}"><b>${hh(Q.h)}</b><small>${7-Q.dias} folga${7-Q.dias===1?'':'s'}</small></td></tr>`}).join('')}
+ <tr><td class="who"><b>Cobertura</b><small>mín. ${A.min} pessoas</small></td>${wi.days.map((day,d)=>`<td><div class="cvt ${A.defDay[d]?'bad':''}">${day.closed?'—':A.defDay[d]?hh(A.defDay[d])+' abaixo':'OK'}</div></td>`).join('')}<td></td></tr>
  </tbody></table></div>
- <div class="legend"><span><i class="l4"></i>4+ pessoas</span><span><i class="l3"></i>3</span><span><i class="l2"></i>2</span><span><i class="l0"></i>abaixo do mínimo</span><span>☀️ abertura · 🌤️ intermediário · 🌙 fechamento · 🏠 folga</span><span>${ic('pin')} fixado (mantido ao gerar)</span><span>Selo amarelo = preferência não atendida</span></div>
- <p class="note">Toque em um turno para editar horário e pausa, trocar com outra pessoa, definir folga ou remover. Toda alteração pode ser desfeita no topo.</p>`;
+ <div class="legend"><span>☀️ abertura · 🌤️ intermediário · 🌙 fechamento · 🏠 folga</span><span>Ícone no canto = preferência (amarelo: não atendida)</span><span>Borda vermelha = conflito (toque e segure para ver)</span></div>`
+ :'<div class="empty">Nenhuma vendedora ativa. Adicione em Preferências.</div>'}`;
 }
-
 function shiftChecks(p,day,x){
  const out=[];const w=worked(x),dl=dailyLim(p,day);
  if(x.fim<=x.ini)out.push(['erro','O fim precisa ser depois do início']);
- if(x.brk>0&&(x.bi<x.ini||x.bi+x.brk>x.fim))out.push(['erro','A pausa precisa ficar dentro do turno']);
+ if(x.brk>0&&(x.bi<x.ini||x.bi+x.brk>x.fim))out.push(['erro','O intervalo precisa ficar dentro do horário']);
  if(w>dl)out.push(['erro',`${hh(w)} trabalhadas: acima da jornada normal de ${hh(dl)}`]);
  if(w>360&&x.brk<60)out.push(['erro','Mais de 6h exige intervalo de 1h a 2h']);else if(w>240&&w<=360&&x.brk<15)out.push(['erro','Entre 4h e 6h exige intervalo de 15 min']);
- if(x.brk>120)out.push(['alerta','Intervalo acima de 2h exige acordo ou norma coletiva']);
  const r=restrHit(p,day.d,x);if(r)out.push(['erro',`Restrição de ${p.nome}: ${hm(r.ini)}–${hm(r.fim)}`]);
  if(!availDay(p,day))out.push(['erro',day.closed?'Loja fechada neste dia':`${p.nome} está indisponível neste dia`]);
- if(!day.closed&&(x.ini<day.o-60||x.fim>day.c+60))out.push(['alerta','Mais de 1h fora do funcionamento']);
- if(x.fim>1320)out.push(['alerta','Passa das 22h: trabalho noturno']);
- const pr=prefSat(p,day.d,x,day);if(pr&&!pr.ok&&pr.t!=='flex')out.push(['info',`Preferência de ${PREFI[pr.t][2].toLowerCase()} não atendida`]);
+ const pr=prefSat(p,day.d,x,day);if(pr&&!pr.ok)out.push(['info',`Preferência de ${PREFI[pr.t][2].toLowerCase()} não atendida`]);
  return out;
 }
 function openCell(sid,d){
@@ -744,197 +734,93 @@ function openCell(sid,d){
  const o=day.closed?600:day.o,c=day.closed?1320:day.c;
  let dr=x?{...x}:{ini:o,fim:Math.min(o+480,c),brk:60,bi:o+240,fix:false};
  const tpls=S.config.tpl.filter(t=>t.dias.includes(d));
- const others=staffFor(wk).filter(q=>q.id!==sid);
- const fixedOff=wkOff(wk).includes(sid+':'+d);
- const body=`<p class="mut">${DAYSL[d]}, ${fmtDY(day.iso)} · ${day.closed?'loja fechada':'loja '+hm(day.o)+'–'+hm(day.c)}${x?'':' · hoje: folga'+(fixedOff?' fixada':'')}</p>
- <div class="tpls">${tpls.map(t=>`<button class="tplb" data-tpl="${t.id}"><b>${esc(t.nome)}</b>${hm(t.ini)}–${hm(t.fim)} · ${hh(t.fim-t.ini-t.brk)}</button>`).join('')}</div>
- <div class="frow"><label class="fld"><span>Início</span><input type="time" step="900" id="fIni" value="${hm(dr.ini)}"></label><label class="fld"><span>Fim</span><input type="time" step="900" id="fFim" value="${hm(dr.fim)}"></label>
- <label class="fld"><span>Pausa</span><select id="fBrk">${[0,15,30,60,90,120,150].map(m=>`<option value="${m}" ${m===dr.brk?'selected':''}>${m?m+' min':'sem pausa'}</option>`).join('')}</select></label>
- <label class="fld"><span>Início da pausa</span><input type="time" step="900" id="fBi" value="${hm(dr.bi??dr.ini)}"></label></div>
- <label class="tog"><input type="checkbox" id="fFix" ${dr.fix?'checked':''}> Fixar: manter este turno ao gerar de novo</label>
- <div class="chk" id="fChk" aria-live="polite"></div>
- <div class="rl"><label class="fld" style="flex:1;margin:0"><span>Trocar o dia com</span><select id="fSwp"><option value="">Escolha a pessoa…</option>${others.map(q=>{const y=wkShifts(wk).find(z=>z.s===q.id&&z.d===d);return`<option value="${q.id}">${esc(q.nome)} — ${y?hm(y.ini)+'–'+hm(y.fim):'folga'}</option>`}).join('')}</select></label><button class="btn" data-act="cSwap" style="align-self:flex-end" title="Trocar os turnos deste dia entre as duas pessoas">${ic('swap')}Trocar</button></div>`;
- const foot=`${x?`<button class="btn ghost" data-act="cRemove" title="Remover o turno (o dia fica livre para o gerador)">${ic('trash')}Remover turno</button>`:''}<button class="btn" data-act="cOff" title="Definir folga fixa: o gerador não escala este dia">${ic('home')}${fixedOff?'Liberar folga fixa':'Definir folga'}</button><span style="flex:1"></span><button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="cSave">${ic('check')}${x?'Confirmar':'Adicionar turno'}</button>`;
+ const body=`<p class="mut">${DAYSL[d]}, ${fmtDY(day.iso)} · ${day.closed?'loja fechada':'loja '+hm(day.o)+'–'+hm(day.c)}${x?'':' · hoje: folga'}</p>
+ <div class="tpls">${tpls.map(t=>`<button class="tplb" data-tpl="${t.id}"><b>${esc(t.nome)}</b>${hm(t.ini)}–${hm(t.fim)}</button>`).join('')}</div>
+ <div class="frow"><label class="fld"><span>Entrada</span><input type="time" step="900" id="fIni" value="${hm(dr.ini)}"></label><label class="fld"><span>Saída</span><input type="time" step="900" id="fFim" value="${hm(dr.fim)}"></label>
+ <label class="fld"><span>Intervalo</span><select id="fBrk">${[0,15,30,60,90,120].map(m=>`<option value="${m}" ${m===dr.brk?'selected':''}>${m?m+' min':'sem intervalo'}</option>`).join('')}</select></label>
+ <label class="fld"><span>Início do intervalo</span><input type="time" step="900" id="fBi" value="${hm(dr.bi??dr.ini)}"></label></div>
+ <div class="chk" id="fChk" aria-live="polite"></div>`;
+ const foot=`<button class="btn" data-act="cOff">${ic('home')}Folga</button><span style="flex:1"></span><button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="cSave">${ic('check')}Confirmar</button>`;
  const dlg=openModal(`${p.nome} · ${DAYSL[d]}`,body,foot,dlg=>{
-  const read=()=>{dr.ini=pm($('#fIni',dlg).value);dr.fim=pm($('#fFim',dlg).value);dr.brk=+$('#fBrk',dlg).value;dr.bi=pm($('#fBi',dlg).value);dr.fix=$('#fFix',dlg).checked};
-  const chk=()=>{read();if(dr.ini==null||dr.fim==null){$('#fChk',dlg).innerHTML='Informe início e fim.';return}const L=shiftChecks(p,day,dr);$('#fChk',dlg).innerHTML=`<b>${hh(Math.max(0,worked(dr)))} trabalhadas</b> · ${KN[kindOf(dr,day)]||''}${L.length?'<ul>'+L.map(([s,m])=>`<li><span class="sev ${s}">${sevL[s]}</span> ${esc(m)}</li>`).join('')+'</ul>':' · sem conflitos neste turno'}`};
+  const read=()=>{dr.ini=pm($('#fIni',dlg).value);dr.fim=pm($('#fFim',dlg).value);dr.brk=+$('#fBrk',dlg).value;dr.bi=pm($('#fBi',dlg).value)};
+  const chk=()=>{read();if(dr.ini==null||dr.fim==null){$('#fChk',dlg).innerHTML='Informe entrada e saída.';return}const L=shiftChecks(p,day,dr);$('#fChk',dlg).innerHTML=`<b>${hh(Math.max(0,worked(dr)))} trabalhadas</b> · ${KN[kindOf(dr,day)]||''}${L.length?'<ul>'+L.map(([s,m])=>`<li><span class="sev ${s}">${sevL[s]}</span> ${esc(m)}</li>`).join('')+'</ul>':' · sem conflitos'}`};
   dlg.addEventListener('input',chk);dlg.addEventListener('change',chk);
-  dlg.querySelectorAll('[data-tpl]').forEach(b=>b.addEventListener('click',()=>{const t=S.config.tpl.find(z=>z.id===b.dataset.tpl);$('#fIni',dlg).value=hm(t.ini);$('#fFim',dlg).value=hm(t.fim);$('#fBrk',dlg).value=String(t.brk);$('#fBi',dlg).value=hm(t.bi);dr.tpl=t.id;chk()}));
+  dlg.querySelectorAll('[data-tpl]').forEach(b=>b.addEventListener('click',()=>{const t=S.config.tpl.find(z=>z.id===b.dataset.tpl);$('#fIni',dlg).value=hm(t.ini);$('#fFim',dlg).value=hm(t.fim);$('#fBrk',dlg).value=String(t.brk);$('#fBi',dlg).value=hm(t.bi??t.ini);dr.tpl=t.id;chk()}));
   chk();
  });
  CELL={sid,d,dr,x,dlg};
 }
 let CELL=null;
 function cellSave(){
- const{sid,d,dr}=CELL;const dlg=CELL.dlg;
- dr.ini=pm($('#fIni',dlg).value);dr.fim=pm($('#fFim',dlg).value);dr.brk=+$('#fBrk',dlg).value;dr.bi=pm($('#fBi',dlg).value);dr.fix=$('#fFix',dlg).checked;
- if(dr.ini==null||dr.fim==null)return toast('Informe início e fim','bad');
+ const{sid,d,dr,x}=CELL;const dlg=CELL.dlg;
+ dr.ini=pm($('#fIni',dlg).value);dr.fim=pm($('#fFim',dlg).value);dr.brk=+$('#fBrk',dlg).value;dr.bi=pm($('#fBi',dlg).value);
+ if(dr.ini==null||dr.fim==null)return toast('Informe entrada e saída','bad');
  dr.ini=r15(dr.ini);dr.fim=r15(dr.fim);dr.bi=dr.brk?r15(dr.bi??dr.ini):null;
- if(dr.fim<=dr.ini)return toast('O fim precisa ser depois do início','bad');
- if(dr.brk&&(dr.bi<dr.ini||dr.bi+dr.brk>dr.fim))return toast('A pausa precisa ficar dentro do turno','bad');
+ if(dr.fim<=dr.ini)return toast('A saída precisa ser depois da entrada','bad');
+ if(dr.brk&&(dr.bi<dr.ini||dr.bi+dr.brk>dr.fim))return toast('O intervalo precisa ficar dentro do horário','bad');
  const before=analyze(S.cur).n.erro;
- commit(null,()=>{const sh=wkShifts(S.cur).filter(z=>!(z.s===sid&&z.d===d));sh.push({id:dr.id||uid(),s:sid,d,ini:dr.ini,fim:dr.fim,brk:dr.brk,bi:dr.bi,tpl:dr.tpl||null,fix:dr.fix});setWeek(S.cur,sh,wkOff(S.cur).filter(k=>k!==sid+':'+d))});
+ commit(null,()=>{const sh=wkShifts(S.cur).filter(z=>!(z.s===sid&&z.d===d));sh.push({id:dr.id||uid(),s:sid,d,ini:dr.ini,fim:dr.fim,brk:dr.brk,bi:dr.bi,tpl:dr.tpl||null,fix:!!(x&&x.fix)});setWeek(S.cur,sh,wkOff(S.cur).filter(k=>k!==sid+':'+d))});
  closeModal();const after=analyze(S.cur).n.erro;
- toast(after>before?`Turno salvo — ${after-before} novo${after-before>1?'s':''} conflito${after-before>1?'s':''}`:'Turno salvo',after>before?'warn':'');
+ toast(after>before?`Horário salvo — ${after-before} novo${after-before>1?'s':''} conflito${after-before>1?'s':''}`:'Horário salvo',after>before?'warn':'');
+}
+function setOff(s,d,release){
+ const k=s+':'+d;
+ if(release)return commit(`${P(s).nome} · ${DAYS[d]}: folga liberada para o gerador`,()=>setWeek(S.cur,wkShifts(S.cur),wkOff(S.cur).filter(z=>z!==k)));
+ commit(`${P(s).nome} · ${DAYS[d]}: folga definida`,()=>setWeek(S.cur,wkShifts(S.cur).filter(z=>!(z.s===s&&z.d===d)),wkOff(S.cur).includes(k)?wkOff(S.cur):[...wkOff(S.cur),k]));
+}
+function cellClick(s,d){
+ if(mode==='edit')return openCell(s,d);
+ if(mode==='off'){const x=wkShifts(S.cur).find(z=>z.s===s&&z.d===d);setOff(s,d,!x&&wkOff(S.cur).includes(s+':'+d));return}
+ if(!swapSel){swapSel={s,d};render();return}
+ if(swapSel.s===s&&swapSel.d===d){swapSel=null;render();return}
+ const a=swapSel;swapSel=null;const before=analyze(S.cur).n.erro;
+ commit(null,()=>{const sh=wkShifts(S.cur);const xa=sh.find(z=>z.s===a.s&&z.d===a.d),xb=sh.find(z=>z.s===s&&z.d===d);
+  const rest=sh.filter(z=>z!==xa&&z!==xb);if(xa)rest.push({...xa,s,d});if(xb)rest.push({...xb,s:a.s,d:a.d});
+  const ka=a.s+':'+a.d,kb=s+':'+d;setWeek(S.cur,rest,wkOff(S.cur).map(k=>k===ka?kb:k===kb?ka:k))});
+ const after=analyze(S.cur).n.erro;
+ toast(`Trocado: ${P(a.s).nome} (${DAYS[a.d]}) ⇄ ${P(s).nome} (${DAYS[d]})${after>before?' — '+(after-before)+' novo(s) conflito(s)':''}`,after>before?'warn':'');
 }
 
 function rPref(A,wi){
- const ppl=ordered(S.staff.filter(p=>p.ativo));
- $('#t-preferencias').innerHTML=`<h2>Preferências da equipe</h2>
- <p class="mut">Toque no ícone para marcar a preferência do dia; toque de novo para limpar. ⭐ deixa a preferência forte (peso ${S.config.pesos.forte}) — sem ela, moderada (peso ${S.config.pesos.moderada}). 🔒 é indisponibilidade: regra obrigatória, nunca descumprida pelo gerador.</p>
- <div class="grid2">${ppl.map(p=>`<div class="card pcard"><h3>${esc(p.nome)} <small>${p.cargo==='gerente'?'Gerente':'Vendedora'}</small></h3>
-  ${[0,1,2,3,4,5,6].map(d=>{const pr=p.pref[d]||{};return`<div class="prow"><b>${DAYS[d]}</b><div class="picons">${PREFS.map(([t,e,l])=>`<button class="pi ${t==='unav'?'unav':''}" data-act="pref" data-s="${p.id}" data-d="${d}" data-t="${t}" aria-pressed="${pr.t===t}" title="${l}" aria-label="${l} na ${DAYSL[d]}">${e}</button>`).join('')}<button class="pi star" data-act="prefStar" data-s="${p.id}" data-d="${d}" aria-pressed="${!!pr.f}" ${!pr.t||pr.t==='unav'||pr.t==='flex'?'disabled':''} title="Preferência forte" aria-label="Preferência forte na ${DAYSL[d]}">⭐</button></div></div>`}).join('')}
-  <label class="tog"><input type="checkbox" data-pf="consec" data-s="${p.id}" ${p.consec?'checked':''}> Prefere folgas consecutivas</label>
-  <label class="tog"><input type="checkbox" data-pf="dom" data-s="${p.id}" ${p.dom?'checked':''}> Disponível aos domingos</label>
-  <label class="tog"><input type="checkbox" data-pf="fer" data-s="${p.id}" ${p.fer?'checked':''}> Disponível em feriados</label>
-  <div><b style="font-size:14px">Restrições de horário (obrigatórias)</b><div class="rl">${p.restr.map((r,i)=>`<span class="tag">${DAYS[r.d]} ${hm(r.ini)}–${hm(r.fim)}<button class="ib" data-act="rDel" data-s="${p.id}" data-i="${i}" aria-label="Remover restrição" title="Remover restrição">${ic('x')}</button></span>`).join('')||'<span class="mut" style="font-size:14px">Nenhuma</span>'}</div>
-  <div class="rl"><select data-r="d" aria-label="Dia">${DAYS.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select><input type="time" step="900" data-r="ini" value="18:00" aria-label="De"><input type="time" step="900" data-r="fim" value="22:00" aria-label="Até"><button class="btn sm" data-act="rAdd" data-s="${p.id}">${ic('plus')}Adicionar</button></div></div>
- </div>`).join('')}</div>`;
+ const ppl=ordered(S.staff.filter(p=>p.ativo&&isVend(p)));const inat=S.staff.filter(p=>!p.ativo&&isVend(p));
+ $('#t-preferencias').innerHTML=`
+ <div class="palette" role="group" aria-label="Ícone a aplicar">${PREFS.map(([t,e,l])=>`<button class="pal ${t==='unav'?'unav':''}" data-act="pal" data-t="${t}" aria-pressed="${palette===t}"><span aria-hidden="true">${e}</span>${l}</button>`).join('')}</div>
+ <p class="hint">Escolha um ícone e toque nos dias. Fica salvo na hora e vale para a próxima vez que a escala for gerada. 🔒 Indisponível é obrigatório; os demais são preferências.</p>
+ <div class="scroll"><table class="ptab"><thead><tr><th>Vendedora</th>${DAYS.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>
+ ${ppl.map(p=>`<tr><td class="who"><button class="nm" data-act="rename" data-s="${p.id}" title="Editar nome">${esc(p.nome)} ${ic('edit')}</button>${p.restr.map((r,i)=>`<span class="tag">🔒 ${DAYS[r.d]} ${hm(r.ini)}–${hm(r.fim)}<button class="ib" data-act="rDel" data-s="${p.id}" data-i="${i}" aria-label="Remover restrição" title="Remover restrição">${ic('x')}</button></span>`).join('')}</td>
+ ${[0,1,2,3,4,5,6].map(d=>{const t=p.pref[d]&&PREFI[p.pref[d].t]?p.pref[d].t:null;return`<td><button class="pc ${t?'t-'+t:''}" data-act="pset" data-s="${p.id}" data-d="${d}" aria-label="${esc(p.nome)}, ${DAYSL[d]}: ${t?PREFI[t][2]:'sem preferência'}">${t?PREFI[t][1]:'<span class="mut">·</span>'}<small>${t?PREFI[t][2]:'Sem pref.'}</small></button></td>`}).join('')}</tr>`).join('')}
+ </tbody></table></div>
+ <div class="rl" style="margin-top:12px"><button class="btn sm" data-act="addVend">${ic('plus')}Adicionar vendedora</button>${inat.map(p=>`<button class="btn sm ghost" data-act="react" data-s="${p.id}" title="Reativar">${ic('restore')}Reativar ${esc(p.nome)}</button>`).join('')}</div>`;
+}
+function openRename(id){
+ const p=P(id);
+ openModal('Vendedora',`<label class="fld"><span>Nome</span><input id="rnNome" value="${esc(p.nome)}" maxlength="40"></label><p class="note">Trocar o nome não altera as escalas já feitas.</p>`,
+ `<button class="btn ghost" data-act="deact" data-s="${p.id}">${ic('off')}Desativar</button><span style="flex:1"></span><button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="renSave" data-s="${p.id}">${ic('check')}Salvar</button>`);
 }
 
-function rCob(A,wi){
- const d=covDay,day=wi.days[d];const span=day.closed?[600,1320]:[Math.min(day.o,...A.shifts.filter(x=>x.d===d).map(x=>x.ini)),Math.max(day.c,...A.shifts.filter(x=>x.d===d).map(x=>x.fim))];
- const L=span[1]-span[0];const pc=m=>((m-span[0])/L*100).toFixed(3)+'%';
- const ticks=[];for(let t=Math.ceil(span[0]/120)*120;t<=span[1];t+=120)ticks.push(t);
- const rows=A.ppl.map(p=>{const x=A.per[p.id].sh[d];if(!x)return'';return`<div class="grow"><b style="font-size:14px">${esc(p.nome)}</b><div class="trk"><div class="bar2 ${p.cargo==='gerente'?'g':''}" style="left:${pc(x.ini)};width:calc(${pc(x.fim)} - ${pc(x.ini)})">${hm(x.ini)}–${hm(x.fim)}</div>${x.brk?`<div class="brk" title="Pausa ${hm(x.bi)}" style="left:${pc(x.bi)};width:calc(${pc(x.bi+x.brk)} - ${pc(x.bi)})"></div>`:''}${p.cargo==='gerente'?p.adm.filter(a=>a.d===d&&a.ini<x.fim&&a.fim>x.ini).map(a=>`<div class="adm" title="Administrativo" style="left:${pc(Math.max(a.ini,x.ini))};width:calc(${pc(Math.min(a.fim,x.fim))} - ${pc(Math.max(a.ini,x.ini))})"></div>`).join(''):''}</div></div>`}).join('');
- const cv=A.cov[d];
- $('#t-cobertura').innerHTML=`<h2>Cobertura operacional</h2>
- <div class="chips" role="group" aria-label="Dia">${wi.days.map((dd,i)=>`<button class="chip" data-act="covDay" data-d="${i}" aria-pressed="${i===d}">${DAYS[i]} ${fmtD(dd.iso)}${A.defDay[i]?' ⚠':''}</button>`).join('')}</div>
- <div class="card" style="margin-top:12px">
- ${day.closed?'<p>Loja fechada neste dia.</p>':`<p><b>${A.defDay[d]?hh(A.defDay[d])+' abaixo do mínimo':'Mínimo de '+A.min+' pessoas atendido o dia todo'}</b> · ${DAYSL[d]} ${hm(day.o)}–${hm(day.c)}${S.config.mgrMode==='so_vendedoras'?' · só vendedoras contam':' · gerente conta fora do horário administrativo'}</p>`}
- <div class="gantt"><div class="grow"><span></span><div class="ticks">${ticks.map(t=>`<span style="left:${pc(t)}">${hm(t)}</span>`).join('')}</div></div>
- ${rows||'<p class="mut">Ninguém escalado.</p>'}
- ${day.closed?'':`<div class="grow covrow"><b style="font-size:14px">Disponíveis</b><div class="trk" style="margin-left:${pc(day.o)};width:calc(${pc(day.c)} - ${pc(day.o)})">${cv.c.map((k,i)=>`<i class="l${Math.min(k,4)} ${k<A.min?'d':''}" title="${hm(day.o+i*15)}: ${k}">${i%4===0?k:''}</i>`).join('')}</div></div>`}
- </div>
- <div class="legend"><span><i style="background:var(--ink)"></i>vendedora</span><span><i style="background:var(--c3)"></i>gerente</span><span><i style="background:repeating-linear-gradient(45deg,var(--bg) 0 3px,var(--c2) 3px 5px)"></i>pausa</span><span><i style="background:repeating-linear-gradient(-45deg,transparent 0 3px,var(--warn) 3px 5px)"></i>administrativo (não conta)</span><span><i class="l0"></i>abaixo do mínimo</span></div></div>
- <h3 style="margin-top:22px">Semana inteira</h3>
- <div class="card scroll"><table style="min-width:620px"><tbody>${wi.days.map((dd,i)=>`<tr><th style="width:90px">${DAYS[i]} ${fmtD(dd.iso)}</th><td>${dd.closed?'<span class="mut">fechada</span>':`<div style="margin-left:${((dd.o-600)/720*100).toFixed(2)}%;width:${((dd.c-dd.o)/720*100).toFixed(2)}%">${stripHTML(A.cov[i],A.min,dd)}</div>`}</td><td class="n">${A.defDay[i]?`<b style="color:var(--acc)">${hh(A.defDay[i])}</b>`:'OK'}</td></tr>`).join('')}</tbody></table><p class="note">Eixo de 10:00 a 22:00. Cada traço é um intervalo de 15 minutos.</p></div>`;
+function rRes(A,wi){
+ const rows=A.ppl.map(p=>{const Q=A.per[p.id];const c={open:0,mid:0,close:0};Q.sh.forEach((x,d)=>{const k=kindOf(x,wi.days[d]);if(!k)return;if(k==='both'){c.open++;c.close++}else c[k]++});
+  return{p,Q,c,folgas:Q.sh.map((x,d)=>x?null:DAYS[d]+(wi.days[d].fer?' (feriado)':'')).filter(Boolean)}});
+ const tot=rows.reduce((t,r)=>({h:t.h+r.Q.h,open:t.open+r.c.open,mid:t.mid+r.c.mid,close:t.close+r.c.close}),{h:0,open:0,mid:0,close:0});
+ const cob=A.issues.filter(i=>i.rule==='O-COB');
+ const probs=A.issues.filter(i=>(i.sev==='erro'||i.sev==='alerta')&&i.rule!=='O-COB');
+ $('#t-resultado').innerHTML=`
+ <h2>Resultado da semana</h2>
+ <div class="card"><div class="scroll"><table class="res"><thead><tr><th>Vendedora</th><th class="n">Horas</th><th>Folgas</th><th class="n">☀️ Aberturas</th><th class="n">🌤️ Intermed.</th><th class="n">🌙 Fechamentos</th></tr></thead><tbody>
+ ${rows.map(r=>`<tr><td><b>${esc(r.p.nome)}</b></td><td class="n">${hh(r.Q.h)}${r.p.minOp&&r.Q.h<r.p.minOp*60?` <span class="sev alerta" title="Abaixo de ${r.p.minOp}h">abaixo de ${r.p.minOp}h</span>`:''}</td><td>${r.folgas.join(', ')||'—'}</td><td class="n">${r.c.open}</td><td class="n">${r.c.mid}</td><td class="n">${r.c.close}</td></tr>`).join('')}
+ <tr class="tot"><td><b>Total</b></td><td class="n"><b>${hh(tot.h)}</b></td><td></td><td class="n"><b>${tot.open}</b></td><td class="n"><b>${tot.mid}</b></td><td class="n"><b>${tot.close}</b></td></tr>
+ </tbody></table></div></div>
+ <h3 style="margin-top:20px">Cobertura (mínimo de ${A.min} vendedoras na loja)</h3>
+ <div class="card">${wi.days.map((day,d)=>{const its=cob.filter(i=>i.d===d);return`<div class="covd"><b>${DAYS[d]} ${fmtD(day.iso)}</b><span>${day.closed?'<span class="mut">loja fechada</span>':its.length?`<span class="bad">${hh(A.defDay[d])} abaixo do mínimo</span><small>${its.map(i=>esc(i.msg.replace(/^[^ ]+ /,'').replace(/ disponível para atendimento.*$/,''))).join(' · ')}</small>`:'OK'}</span>${day.closed?'':stripHTML(A.cov[d],A.min,day)}</div>`}).join('')}
+ <div class="legend"><span><i class="l4"></i>4+ pessoas</span><span><i class="l3"></i>3</span><span><i class="l2"></i>2</span><span><i class="l0"></i>abaixo do mínimo</span></div></div>
+ ${probs.length?`<details class="card" style="margin-top:16px"><summary><b>${probs.length} ponto${probs.length>1?'s':''} para conferir</b> &nbsp;(regras de jornada, folgas e intervalos)</summary>${probs.map(issueHTML).join('')}</details>`:''}
+ <div class="rl foot"><button class="btn sm ghost" data-act="csv">${ic('down')}Exportar escala (CSV)</button><button class="btn sm ghost" data-act="export">${ic('down')}Backup</button><button class="btn sm ghost" data-act="import">${ic('up')}Importar backup</button>${getBackup()?`<button class="btn sm ghost" data-act="bkExport">${ic('down')}Cópia de segurança</button>`:''}${remote.conf?`<button class="btn sm acc" data-act="conflShow">${ic('swap')}Resolver sincronização</button>`:''}</div>`;
 }
-
-function rInd(A,wi){
- const rows=A.ppl.map(p=>{const Q=A.per[p.id],hc=histCounts(p.id,S.cur,8);let ab=0,fe=0;Q.sh.forEach((x,d)=>{const k=kindOf(x,wi.days[d]);if(k==='open'||k==='both')ab++;if(k==='close'||k==='both')fe++});
-  let pw=0,ps=0;wi.days.forEach((day,d)=>{const r=prefSat(p,d,Q.sh[d],day);if(r&&r.t!=='flex'){pw+=r.w;if(r.ok)ps+=r.w}});
-  const offs=7-Q.dias;return{p,Q,hc,ab,fe,pref:pw?Math.round(100*ps/pw)+'%':'—',offs,cons:offs>=2?(hasConsec(Q.sh)?'sim':'não'):'—'}});
- const mx=wi.lim*60;
- $('#t-indicadores').innerHTML=`<h2>Indicadores individuais</h2>
- <div class="card"><h3>Horas na semana</h3>${rows.map(r=>`<div class="grow"><b style="font-size:14px">${esc(r.p.nome)}</b><div class="trk" title="${hh(r.Q.h)} de ${wi.lim}h"><div class="bar2 ${r.p.cargo==='gerente'?'g':''}" style="left:0;width:${Math.min(100,r.Q.h/mx*100)}%">${hh(r.Q.h)}</div>${r.p.minOp?`<div style="position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--acc);left:${r.p.minOp*60/mx*100}%" title="Mínimo operacional ${r.p.minOp}h"></div>`:''}${r.p.contrato?`<div style="position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--info);left:${Math.min(100,r.p.contrato*60/mx*100)}%" title="Contrato ${r.p.contrato}h"></div>`:''}</div></div>`).join('')}
- <div class="legend"><span>Escala até o limite legal da fase (${wi.lim}h)</span><span><i style="background:var(--acc)"></i>mínimo operacional</span><span><i style="background:var(--info)"></i>contrato</span></div></div>
- <div class="card" style="margin-top:14px"><table class="stack"><thead><tr><th>Pessoa</th><th class="n">Horas</th><th class="n">Contrato</th><th class="n">Dias</th><th class="n">Folgas</th><th>Consecutivas</th><th class="n">Aberturas</th><th class="n">Fechamentos</th><th class="n">Sábado</th><th class="n">Domingo</th><th class="n">Domingos (8 sem.)</th><th class="n">Preferências</th></tr></thead><tbody>
- ${rows.map(r=>`<tr><td><b>${esc(r.p.nome)}</b></td><td class="n">${hh(r.Q.h)}</td><td class="n">${r.p.contrato?r.p.contrato+'h':'—'}</td><td class="n">${r.Q.dias}</td><td class="n">${r.offs}</td><td>${r.cons}</td><td class="n">${r.ab}</td><td class="n">${r.fe}</td><td class="n">${r.Q.sh[5]?'sim':'não'}</td><td class="n">${r.Q.sh[6]?'sim':'não'}</td><td class="n">${r.hc.dom+(r.Q.sh[6]?1:0)} de ${r.hc.sem+1}</td><td class="n">${r.pref}</td></tr>`).join('')}</tbody></table>
- <p class="note">Domingos contam as semanas salvas no sistema (até 8 anteriores). Preferências atendidas são ponderadas pelos pesos; “flexível” não entra na conta.</p></div>`;
-}
-
-let valFilter='Todas';
-function rVal(A,wi){
- const st=globalStatus(A),V=S.config.val;const cats=['Todas','Legal','Coletiva','Contratual','Operacional','Preferência'];
- const list=A.issues.filter(i=>valFilter==='Todas'||i.cat===valFilter);
- const ord={erro:0,alerta:1,pendente:2,info:3};list.sort((a,b)=>ord[a.sev]-ord[b.sev]);
- $('#t-validacao').innerHTML=`<h2>Validação trabalhista e operacional</h2>
- <div class="banner ${st.cls}"><div><h3>${esc(st.t)}</h3><p>${esc(st.d)}</p></div></div>
- <div class="chips" role="group" aria-label="Filtrar por origem">${cats.map(c=>`<button class="chip" data-act="vf" data-c="${c}" aria-pressed="${c===valFilter}">${c}${c==='Todas'?'':' ('+A.issues.filter(i=>i.cat===c).length+')'}</button>`).join('')}</div>
- <div class="card" style="margin-top:12px">${list.map(issueHTML).join('')||'<p>Nada nesta categoria.</p>'}</div>
- <h3 style="margin-top:24px">Pontos que exigem validação externa</h3>
- <div class="grid2">${QUESTS.map(q=>{const v=V[q.k];return`<div class="card"><h3>${esc(q.t)}</h3><p style="font-size:15px">${esc(q.d)}</p>${v?`<p><span class="sev info">Registrado</span> por ${esc(v.por)} em ${esc(v.em)}${v.nota?' — '+esc(v.nota):''}</p><button class="btn sm" data-act="valDel" data-k="${q.k}">${ic('undo')}Desfazer registro</button>`:`<div class="frow"><input placeholder="Validado por" data-v="por" data-k="${q.k}" aria-label="Validado por"><input placeholder="Observação" data-v="nota" data-k="${q.k}" aria-label="Observação"></div><button class="btn sm" data-act="valAdd" data-k="${q.k}" style="margin-top:8px">${ic('check')}Registrar validação</button>`}</div>`}).join('')}</div>
- <h3 style="margin-top:24px">Regras aplicadas</h3>
- <div class="card"><table class="stack"><thead><tr><th>Origem</th><th>Regra</th><th>Fonte</th><th>Vigência</th><th>Condição de aplicação</th><th>Situação</th></tr></thead><tbody>${RULES.map(r=>`<tr><td>${r.cat}</td><td><b>${esc(r.t)}</b></td><td class="src">${r.u?`<a href="${r.u}" target="_blank" rel="noopener">${esc(r.f)}</a>`:esc(r.f)}</td><td>${esc(r.v)}</td><td>${esc(r.c)}</td><td>${esc(r.id==='C-CCT'&&S.config.val.cct?'Verificada':r.st)}</td></tr>`).join('')}</tbody></table>
- <p class="note">Última verificação das normas: ${VERIF}. Parte das fontes consultadas é secundária (escritórios e imprensa jurídica); o texto da Portaria retificada e a decisão do STF devem ser conferidos no DOU e no portal do STF. Ainda pendem o julgamento de mérito das ADIs 8041/8042 e a ADI 8051 (CNI) contra o Decreto 13.173/2026 e a Portaria 2.041/2026. Fontes: <a href="${L_EC}" target="_blank" rel="noopener">EC 141/2026</a> · <a href="${L_DEC}" target="_blank" rel="noopener">Decreto e Portaria (resumo)</a> · <a href="${L_PORT}" target="_blank" rel="noopener">Portaria 2.041/2026</a> · <a href="${L_STF}" target="_blank" rel="noopener">Liminar STF</a> · <a href="${L_CLT}" target="_blank" rel="noopener">CLT</a> · <a href="${L_605}" target="_blank" rel="noopener">Lei 605/1949</a> · <a href="${L_10101}" target="_blank" rel="noopener">Lei 10.101/2000</a></p></div>`;
-}
-
-function rEquipe(A,wi){
- const all=ordered(S.staff);
- $('#t-equipe').innerHTML=`<div class="bar"><h2 style="margin:0 auto 0 0">Equipe</h2><button class="btn" data-act="addStaff" data-c="vendedora">${ic('plus')}Vendedora</button><button class="btn" data-act="addStaff" data-c="gerente">${ic('plus')}Gerente</button></div>
- <div class="grid2">${all.map(p=>`<div class="card" style="${p.ativo?'':'opacity:.6'}"><h3 style="display:flex;justify-content:space-between;gap:8px">${esc(p.nome)}<small>${p.cargo==='gerente'?'Gerente':'Vendedora'}${p.ativo?'':' · inativa'}</small></h3>
-  <p style="font-size:15px">Contrato: <b>${p.contrato?p.contrato+'h':'não informado'}</b> · mínimo operacional: <b>${p.minOp?p.minOp+'h':'—'}</b> · máximo: <b>${p.maxH?p.maxH+'h':'limite legal'}</b><br>Dias: ${p.dias.map((v,i)=>v?DAYS[i]:'').filter(Boolean).join(', ')||'nenhum'}${p.h824?' · 8h24 ativada':''}</p>
-  ${p.obs?`<p class="note">${esc(p.obs)}</p>`:''}
-  ${p.cargo==='gerente'?`<p style="font-size:15px">Conta na cobertura: <b>${p.contaCob&&S.config.mgrMode==='gerente_conta'?'sim, fora do administrativo':'não'}</b></p><b style="font-size:14px">Horários administrativos (não contam como atendimento)</b><div class="rl">${p.adm.map((r,i)=>`<span class="tag">${DAYS[r.d]} ${hm(r.ini)}–${hm(r.fim)}<button class="ib" data-act="aDel" data-s="${p.id}" data-i="${i}" aria-label="Remover horário administrativo" title="Remover">${ic('x')}</button></span>`).join('')||'<span class="mut">nenhum</span>'}</div><div class="rl"><select data-a="d" aria-label="Dia">${DAYS.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}</select><input type="time" step="900" data-a="ini" value="10:00" aria-label="De"><input type="time" step="900" data-a="fim" value="12:00" aria-label="Até"><button class="btn sm" data-act="aAdd" data-s="${p.id}">${ic('plus')}Adicionar</button></div>`:''}
-  <div class="rl" style="margin-top:10px"><button class="btn sm" data-act="editStaff" data-s="${p.id}">${ic('edit')}Editar</button><button class="btn sm" data-act="togStaff" data-s="${p.id}">${ic(p.ativo?'off':'restore')}${p.ativo?'Desativar':'Reativar'}</button></div></div>`).join('')}</div>
- <p class="note">Desativar tira a pessoa das próximas escalas sem apagar as semanas em que ela aparece. Indisponibilidades e restrições ficam na aba Preferências. Registre só a disponibilidade necessária para a escala — sem dados de saúde ou outros dados pessoais sensíveis.</p>`;
-}
-function editStaff(id){
- const p=id?P(id):null;const isNew=!p;const q=p||{nome:'',cargo:'vendedora',contrato:null,minOp:35,maxH:null,dias:[1,1,1,1,1,1,1],obs:'',art386:true,h824:false,contaCob:true};
- const body=`<label class="fld"><span>Nome</span><input id="eNome" value="${esc(q.nome)}" maxlength="40"></label>
- <div class="frow"><label class="fld"><span>Cargo</span><select id="eCargo"><option value="vendedora" ${q.cargo==='vendedora'?'selected':''}>Vendedora</option><option value="gerente" ${q.cargo==='gerente'?'selected':''}>Gerente</option></select></label>
- <label class="fld"><span>Jornada contratual (h/sem)</span><input id="eContr" type="number" min="0" max="44" step="0.5" value="${q.contrato??''}" placeholder="não informada"></label>
- <label class="fld"><span>Mínimo operacional (h)</span><input id="eMin" type="number" min="0" max="44" step="0.5" value="${q.minOp??''}"></label>
- <label class="fld"><span>Máximo aplicável (h)</span><input id="eMax" type="number" min="0" max="44" step="0.5" value="${q.maxH??''}" placeholder="limite legal"></label></div>
- <div class="fld"><span>Dias em que pode trabalhar</span><div class="chips">${DAYS.map((x,i)=>`<label class="tog" style="min-height:36px"><input type="checkbox" data-ed="${i}" ${q.dias[i]?'checked':''}>${x}</label>`).join('')}</div></div>
- <label class="tog"><input type="checkbox" id="eArt" ${q.art386?'checked':''}> Aplicar a regra de domingos do art. 386 da CLT (empregadas)</label>
- <label class="tog"><input type="checkbox" id="e824" ${q.h824?'checked':''}> Permitir até 8h24 por dia na fase de 42h (liminar do STF, sem norma coletiva)</label>
- <label class="tog"><input type="checkbox" id="eCob" ${q.contaCob?'checked':''}> Gerente: pode contar na cobertura quando disponível para atendimento</label>
- <label class="fld"><span>Observações operacionais</span><textarea id="eObs" maxlength="300" placeholder="Ex.: treinando no caixa">${esc(q.obs)}</textarea></label>
- <p class="note">Mínimo operacional maior que o contrato, ou contrato acima do limite legal da fase, vira ponto a validar antes de gerar.</p>`;
- const foot=`<button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="eSave">${ic('check')}${isNew?'Adicionar':'Salvar'}</button>`;
- openModal(isNew?'Nova pessoa':'Editar '+q.nome,body,foot);
- if(isNew){const c=EDIT_CARGO;if(c)$('#eCargo').value=c}
- EDIT={id};
-}
-let EDIT=null,EDIT_CARGO=null;
-function eSave(){
- const num=v=>v===''?null:Math.max(0,+v);const nome=$('#eNome').value.trim();if(!nome)return toast('Informe o nome','bad');
- const data={nome,cargo:$('#eCargo').value,contrato:num($('#eContr').value),minOp:num($('#eMin').value),maxH:num($('#eMax').value),dias:[...document.querySelectorAll('[data-ed]')].map(c=>c.checked?1:0),art386:$('#eArt').checked,h824:$('#e824').checked,contaCob:$('#eCob').checked,obs:$('#eObs').value.trim()};
- commit(EDIT.id?'Cadastro atualizado':'Pessoa adicionada',()=>{if(EDIT.id)Object.assign(P(EDIT.id),data);else S.staff.push(Object.assign({id:uid(),ativo:true,restr:[],adm:[],pref:Array.from({length:7},()=>({t:null,f:false})),consec:true,dom:true,fer:true},data))});
- closeModal();
-}
-
-function rConfig(A,wi){
- const C=S.config;
- $('#t-config').innerHTML=`<h2>Configurações</h2><div class="grid2">
- <div class="card"><h3>Funcionamento</h3><table><tbody>${DAYSL.map((x,i)=>`<tr><td>${x}</td><td><input type="time" step="900" data-cf="o" data-i="${i}" value="${hm(C.open[i][0])}" aria-label="${x} abertura"></td><td><input type="time" step="900" data-cf="c" data-i="${i}" value="${hm(C.open[i][1])}" aria-label="${x} fechamento"></td></tr>`).join('')}</tbody></table>
-  <p class="note">Total: ${hh(C.open.reduce((s,[o,c])=>s+Math.max(0,c-o),0))} por semana.</p></div>
- <div class="card"><h3>Cobertura</h3><label class="fld"><span>Mínimo de pessoas disponíveis para atendimento</span><input type="number" min="1" max="6" data-cf="min" value="${C.minCov}"></label>
-  <label class="tog"><input type="radio" name="mm" data-cf="mm" value="gerente_conta" ${C.mgrMode==='gerente_conta'?'checked':''}> A gerente pode completar o mínimo (só quando disponível para atendimento)</label>
-  <label class="tog"><input type="radio" name="mm" data-cf="mm" value="so_vendedoras" ${C.mgrMode==='so_vendedoras'?'checked':''}> O mínimo exige vendedoras</label>
-  <h3 style="margin-top:14px">Pesos das preferências</h3><div class="frow"><label class="fld"><span>⭐ Forte</span><input type="number" min="0" max="10" data-cf="pf" value="${C.pesos.forte}"></label><label class="fld"><span>Moderada</span><input type="number" min="0" max="10" data-cf="pm" value="${C.pesos.moderada}"></label><label class="fld"><span>🔄 Flexível</span><input type="number" min="0" max="10" data-cf="px" value="${C.pesos.flex}"></label></div><p class="note">🔒 Indisponibilidade não tem peso: é obrigatória.</p></div>
- <div class="card"><h3>Convenção coletiva e regras legais</h3>
-  <label class="fld"><span>Localidade da loja (município/UF)</span><input data-cf="local" value="${esc(C.cct.local)}" placeholder="Ex.: Campinas/SP"></label>
-  <p style="font-size:15px">Situação: ${C.val.cct?`<b>verificada por ${esc(C.val.cct.por)} em ${esc(C.val.cct.em)}</b>`:'<b>não verificada</b> — registre quem conferiu em <a href="#validacao">Validação</a>'}</p>
-  <label class="tog"><input type="checkbox" data-cf="cdist" ${C.cct.distribui?'checked':''}> A norma coletiva regula a distribuição das 42h (desliga a regra das 8h24)</label>
-  <label class="tog"><input type="checkbox" data-cf="cfer" ${C.cct.feriados?'checked':''}> A convenção autoriza trabalho em feriados</label>
-  <label class="tog"><input type="checkbox" data-cf="ccomp" ${C.cct.compensatorio?'checked':''}> Há regime compensatório coletivo de repousos (média mensal)</label>
-  <label class="fld"><span>Regra de domingos aplicada</span><select data-cf="dom"><option value="ambas" ${C.domMode==='ambas'?'selected':''}>As duas (mais protetiva)</option><option value="art386" ${C.domMode==='art386'?'selected':''}>Só art. 386 CLT (quinzenal)</option><option value="lei10101" ${C.domMode==='lei10101'?'selected':''}>Só Lei 10.101/2000 (1 em 3 semanas)</option></select></label>
-  <label class="fld"><span>Notas sobre a convenção</span><textarea data-cf="cnotas">${esc(C.cct.notas)}</textarea></label></div>
- <div class="card"><h3>Feriados</h3><ul class="plain">${C.feriados.map((f,i)=>`<li class="rl"><span class="tag">${fmtDY(f.d)} · ${esc(f.n)} · ${f.aberta?(f.ini!=null?hm(f.ini)+'–'+hm(f.fim):'horário normal'):'fechada'}<button class="ib" data-act="ferDel" data-i="${i}" aria-label="Remover feriado" title="Remover">${ic('x')}</button></span></li>`).join('')}</ul>
-  <div class="frow"><input type="date" id="ferD" aria-label="Data"><input id="ferN" placeholder="Nome" aria-label="Nome do feriado"><select id="ferA" aria-label="Loja"><option value="0">Loja fechada</option><option value="1">Loja aberta</option></select><input type="time" step="900" id="ferI" aria-label="Abre" value="14:00"><input type="time" step="900" id="ferF" aria-label="Fecha" value="20:00"></div><button class="btn sm" data-act="ferAdd" style="margin-top:8px">${ic('plus')}Adicionar feriado</button>
-  <p class="note">Natal e 1º de janeiro vêm como “fechada” — confirme com o shopping. Inclua feriados estaduais e municipais.</p></div>
- <div class="card" style="grid-column:1/-1"><h3>Modelos de turno</h3><p class="note">Referências para edição rápida e para o gerador. Os turnos 10–16 e 16–22 continuam disponíveis, mas não são limites.</p><div class="scroll"><table style="min-width:720px"><thead><tr><th>Nome</th><th>Início</th><th>Fim</th><th>Pausa</th><th>Início pausa</th><th>Dias</th><th class="n">Trabalho</th><th></th></tr></thead><tbody>
-  ${C.tpl.map((t,i)=>`<tr><td><input data-tp="nome" data-i="${i}" value="${esc(t.nome)}" aria-label="Nome"></td><td><input type="time" step="900" data-tp="ini" data-i="${i}" value="${hm(t.ini)}" aria-label="Início"></td><td><input type="time" step="900" data-tp="fim" data-i="${i}" value="${hm(t.fim)}" aria-label="Fim"></td><td><select data-tp="brk" data-i="${i}" aria-label="Pausa">${[0,15,30,60,90,120].map(m=>`<option ${m===t.brk?'selected':''} value="${m}">${m} min</option>`).join('')}</select></td><td><input type="time" step="900" data-tp="bi" data-i="${i}" value="${hm(t.bi)}" aria-label="Início da pausa"></td><td><select data-tp="dias" data-i="${i}" aria-label="Dias"><option value="w" ${t.dias.length===6?'selected':''}>Seg–Sáb</option><option value="s" ${t.dias.length===1&&t.dias[0]===6?'selected':''}>Domingo</option><option value="a" ${t.dias.length===7?'selected':''}>Todos</option></select></td><td class="n">${hh(t.fim-t.ini-t.brk)}</td><td><button class="ib" data-act="tplDel" data-i="${i}" aria-label="Remover modelo" title="Remover modelo">${ic('trash')}</button></td></tr>`).join('')}</tbody></table></div><button class="btn sm" data-act="tplAdd">${ic('plus')}Novo modelo</button></div>
- <div class="card" style="grid-column:1/-1"><h3>Dados e backup</h3>
-  <p>Os dados ficam salvos neste navegador${remote.ready?' e na sua conta do Claude (privados: só você os vê)':''}. ${remote.ready?'Outro dispositivo logado na mesma conta carrega a versão mais recente ao abrir.':'Sem a conta disponível, eles não passam para outros dispositivos — exporte um backup.'} O desfazer vale só para esta sessão aberta.</p>
-  <div class="rl"><button class="btn" data-act="export">${ic('down')}Exportar backup (JSON)</button><button class="btn" data-act="import">${ic('up')}Importar backup</button><button class="btn" data-act="csv">${ic('down')}Escala da semana (CSV)</button>${getBackup()?`<button class="btn" data-act="bkExport" title="${esc(getBackup().label)}">${ic('down')}Exportar cópia de segurança (${stamp(getBackup().at)})</button>`:''}${remote.conf?`<button class="btn acc" data-act="conflShow">${ic('swap')}Resolver sincronização</button>`:''}<button class="btn ghost" data-act="reset">${ic('trash')}Restaurar dados de exemplo</button></div></div>
- </div>`;
-}
-
-function rHist(A,wi){
- const vs=S.versions.slice().sort((a,b)=>b.at-a.at);
- let cmp='';
- if(cmpSel){const v=S.versions.find(z=>z.id===cmpSel);if(v)cmp=compareHTML(v);}
- $('#t-historico').innerHTML=`<div class="bar"><h2 style="margin:0 auto 0 0">Histórico de versões</h2><button class="btn" data-act="saveVer">${ic('save')}Salvar versão atual</button></div>
- ${vs.length?`<div class="card"><table class="stack"><thead><tr><th>Versão</th><th>Semana</th><th>Salva em</th><th class="n">Descoberto</th><th class="n">Conflitos</th><th>Ações</th></tr></thead><tbody>${vs.map(v=>{const a=analyze(v.wk,v.shifts);const dt=new Date(v.at);return`<tr><td><b>${esc(v.label)}</b></td><td>${fmtD(v.wk)}–${fmtD(addD(v.wk,6))}</td><td>${pad(dt.getDate())}/${pad(dt.getMonth()+1)} ${pad(dt.getHours())}:${pad(dt.getMinutes())}</td><td class="n">${hh(a.defMin)}</td><td class="n">${a.n.erro}</td><td><div class="rl"><button class="btn sm" data-act="cmp" data-v="${v.id}" title="Comparar com a escala atual da mesma semana">${ic('cmp')}Comparar</button><button class="btn sm" data-act="restore" data-v="${v.id}" title="Restaurar esta versão">${ic('restore')}Restaurar</button><button class="ib" data-act="verDel" data-v="${v.id}" aria-label="Excluir versão" title="Excluir versão">${ic('trash')}</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Nenhuma versão salva. Cada geração automática e cada restauração guardam uma versão; você também pode salvar manualmente.</div>'}
- <div id="cmpBox">${cmp}</div>`;
-}
-function compareHTML(v){
- const cur=analyze(v.wk),old=analyze(v.wk,v.shifts),wi=cur.wi;
- const ids=[...new Set([...cur.ppl,...old.ppl].map(p=>p.id))].map(P).filter(Boolean);
- const f=x=>x?hm(x.ini)+'–'+hm(x.fim):'folga';let changes=0;
- const rows=ordered(ids).map(p=>{const a=old.per[p.id],b=cur.per[p.id];return`<tr><td><b>${esc(p.nome)}</b></td>${[0,1,2,3,4,5,6].map(d=>{const x=a&&a.sh[d],y=b&&b.sh[d];const same=f(x)===f(y)&&(x?x.bi:0)===(y?y.bi:0);if(!same)changes++;return`<td class="${same?'':'chg'}" style="font-size:13px;white-space:nowrap">${same?f(y):`<span class="diff">${f(x)}</span><b>${f(y)}</b>`}</td>`}).join('')}<td class="n">${hh(a?a.h:0)} → <b>${hh(b?b.h:0)}</b></td></tr>`}).join('');
- return`<div class="card" style="margin-top:16px"><h3>“${esc(v.label)}” × escala atual (${fmtD(v.wk)})</h3>
- <div class="grid3" style="margin-bottom:12px"><div class="kpi"><div class="v">${changes}</div><small>células diferentes</small></div><div class="kpi"><div class="v">${hh(old.defMin)} → ${hh(cur.defMin)}</div><small>abaixo do mínimo</small></div><div class="kpi"><div class="v">${old.n.erro} → ${cur.n.erro}</div><small>conflitos</small></div><div class="kpi"><div class="v">${Math.round(old.prefPct)}% → ${Math.round(cur.prefPct)}%</div><small>preferências atendidas</small></div></div>
- <div class="scroll"><table style="min-width:820px"><thead><tr><th>Pessoa</th>${wi.days.map(dd=>`<th>${DAYS[dd.d]} ${fmtD(dd.iso)}</th>`).join('')}<th class="n">Horas</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">Riscado: versão salva. Negrito: escala atual.</p></div>`;
-}
+function stripHTML(cv,min,day){return`<div class="strip" aria-hidden="true">${cv.c.map((k,i)=>`<i class="l${Math.min(k,4)} ${k<min?'d':''}" title="${hm(day.o+i*15)}: ${k}"></i>`).join('')}</div>`}
 
 /* ================= ações ================= */
 function addVersion(label,wk,shifts,manual=false){S.versions.push({id:uid(),label,wk,at:Date.now(),manual,shifts:JSON.parse(JSON.stringify(shifts))});
  while(S.versions.length>40){const i=S.versions.findIndex(v=>!v.manual);S.versions.splice(i<0?0:i,1)}}
-function genDialog(){
- const wi=weekInfo(S.cur);const iss=[];
- S.staff.filter(p=>p.ativo).forEach(p=>{if(p.contrato==null)iss.push(`${p.nome}: jornada contratual não informada`);else{if(p.minOp&&p.minOp>p.contrato)iss.push(`${p.nome}: mínimo operacional ${p.minOp}h maior que o contrato ${p.contrato}h`);if(p.contrato>wi.lim)iss.push(`${p.nome}: contrato ${p.contrato}h acima do limite de ${wi.lim}h`)}});
- const cap=capacity(S.cur);const sup=S.config.mgrMode==='gerente_conta'?cap.sup:cap.supV;
- if(sup<cap.dem)iss.push(`Capacidade: ${sup} turnos disponíveis para ${cap.dem} necessários — haverá horários abaixo do mínimo`);
- if(wi.trans)iss.push('Semana de transição 44h → 42h: será aplicado o limite menor e dois repousos');
- const fx=wkShifts(S.cur).filter(x=>x.fix).length+wkOff(S.cur).length;
- openModal('Gerar escala',`<p>O gerador busca a melhor combinação na ordem: regras obrigatórias, cobertura mínima, jornada mínima, preferências e equilíbrio. ${fx?`<b>${fx} turno(s)/folga(s) fixado(s)</b> serão mantidos.`:''} A escala atual vai para o histórico antes de ser substituída.</p>
- ${iss.length?`<div class="chk"><b>Pontos para validar antes:</b><ul>${iss.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}`,`<button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="genGo">${ic('wand')}${iss.length?'Gerar mesmo assim':'Gerar'}</button>`);
-}
 function genGo(){
  closeModal();toast('Gerando…');
  setTimeout(()=>{const t0=performance.now();let sh;try{sh=generate(S.cur)}catch(e){return toast('Falha ao gerar: '+e.message,'bad')}
@@ -966,62 +852,33 @@ const ACT={
  bkExport:()=>{const b=getBackup();if(!b)return toast('Não há cópia de segurança','warn');saveFile('escala-copia-seguranca-'+isoD(new Date(b.at))+'.json',b.json)},
  wkPrev:()=>{S.cur=addD(S.cur,-7);saveLocal();render()},wkNext:()=>{S.cur=addD(S.cur,7);saveLocal();render()},
  undo:doUndo,redo:doRedo,
- cell:b=>openCell(b.dataset.s,+b.dataset.d),
  mClose:closeModal,ovClose:(b,e)=>{if(e.target===b)closeModal()},
  cSave:cellSave,
- cRemove:()=>{const{sid,d}=CELL;commit('Turno removido',()=>setWeek(S.cur,wkShifts(S.cur).filter(z=>!(z.s===sid&&z.d===d))));closeModal()},
- cOff:()=>{const{sid,d}=CELL;const k=sid+':'+d;const has=wkOff(S.cur).includes(k);commit(has?'Folga liberada para o gerador':'Folga definida',()=>setWeek(S.cur,wkShifts(S.cur).filter(z=>!(z.s===sid&&z.d===d)),has?wkOff(S.cur).filter(z=>z!==k):[...wkOff(S.cur),k]));closeModal()},
- cSwap:()=>{const{sid,d}=CELL;const o=$('#fSwp').value;if(!o)return toast('Escolha com quem trocar','warn');const before=analyze(S.cur).n.erro;
-  commit(null,()=>{const sh=wkShifts(S.cur).map(z=>z.d!==d?z:z.s===sid?{...z,s:o}:z.s===o?{...z,s:sid}:z);const off=wkOff(S.cur).map(k=>k===sid+':'+d?o+':'+d:k===o+':'+d?sid+':'+d:k);setWeek(S.cur,sh,off)});
-  closeModal();const after=analyze(S.cur).n.erro;toast(`Troca feita: ${P(sid).nome} ⇄ ${P(o).nome} (${DAYS[d]})${after>before?' — '+(after-before)+' novo(s) conflito(s)':''}`,after>before?'warn':'')},
- gen:genDialog,genGo,
- saveVer:()=>openModal('Salvar versão',`<label class="fld"><span>Nome da versão</span><input id="vNome" value="Versão de ${fmtD(S.cur)}" maxlength="60"></label>`,`<button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="saveVerGo">${ic('save')}Salvar</button>`),
- saveVerGo:()=>{const n=$('#vNome').value.trim()||'Versão';if(!wkShifts(S.cur).length){toast('A semana está vazia','warn');return}commit('Versão salva no histórico',()=>addVersion(n,S.cur,wkShifts(S.cur),true));closeModal()},
- copyPrev:()=>{const p=wkShifts(addD(S.cur,-7));if(!p.length)return toast('A semana anterior está vazia','warn');commit('Semana anterior copiada',()=>{if(wkShifts(S.cur).length)addVersion('Antes de copiar',S.cur,wkShifts(S.cur));setWeek(S.cur,p.map(x=>({...x,id:uid()})),[])})},
- clearWeek:()=>{if(!wkShifts(S.cur).length)return toast('Nada para limpar','warn');commit('Turnos não fixados removidos (desfazer disponível)',()=>{addVersion('Antes de limpar',S.cur,wkShifts(S.cur));setWeek(S.cur,wkShifts(S.cur).filter(x=>x.fix))})},
  csv:()=>{if(!wkShifts(S.cur).length)return toast('A semana está vazia','warn');saveFile('escala-'+S.cur+'.csv',csv())},
  export:()=>saveFile('escala-backup-'+isoD(new Date())+'.json',JSON.stringify(S,null,1)),
  import:()=>openModal('Importar backup',`<p>Escolha o arquivo .json exportado por esta ferramenta, ou cole o conteúdo abaixo. Os dados atuais serão substituídos (é possível desfazer nesta sessão).</p><button class="btn" data-act="pickFile">${ic('up')}Escolher arquivo</button><label class="fld" style="margin-top:10px"><span>Ou cole o JSON</span><textarea id="impTxt"></textarea></label>`,`<button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="impGo">${ic('check')}Importar texto colado</button>`),
  pickFile:()=>$('#fileIn').click(),
  impGo:()=>{const t=$('#impTxt').value.trim();if(!t)return toast('Cole o conteúdo do backup','warn');closeModal();importData(t)},
  copyTxt:async()=>{try{await navigator.clipboard.writeText($('#cpTxt').textContent);toast('Copiado')}catch(e){const r=document.createRange();r.selectNodeContents($('#cpTxt'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Texto selecionado — use copiar do sistema','warn')}},
- reset:()=>openModal('Restaurar dados de exemplo',`<p>Isso substitui equipe, escalas, histórico e configurações pelos dados de exemplo. Exporte um backup antes se quiser guardar os atuais. Dá para desfazer enquanto esta página estiver aberta.</p>`,`<button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn acc" data-act="resetGo">${ic('trash')}Restaurar exemplo</button>`),
- resetGo:()=>{closeModal();backup('Antes de restaurar o exemplo',JSON.stringify(S));commit('Dados de exemplo restaurados',()=>{S=seed();setWeek(S.cur,generate(S.cur))})},
- pref:b=>{const p=P(b.dataset.s),d=+b.dataset.d,t=b.dataset.t;commit(null,()=>{const pr=p.pref[d];if(pr.t===t){pr.t=null;pr.f=false}else{pr.t=t;if(t==='unav'||t==='flex')pr.f=false}});toast(p.pref[d].t?`${p.nome} · ${DAYS[d]}: ${PREFI[p.pref[d].t][2]}`:`${p.nome} · ${DAYS[d]}: sem preferência`)},
- prefStar:b=>{const p=P(b.dataset.s),d=+b.dataset.d;commit(null,()=>{p.pref[d].f=!p.pref[d].f});toast(`${p.nome} · ${DAYS[d]}: preferência ${p.pref[d].f?'forte':'moderada'}`)},
- rAdd:b=>{const p=P(b.dataset.s),box=b.closest('.card');const d=+box.querySelector('[data-r=d]').value,ini=r15(pm(box.querySelector('[data-r=ini]').value)),fim=r15(pm(box.querySelector('[data-r=fim]').value));if(ini==null||fim==null||fim<=ini)return toast('Horário inválido','bad');commit('Restrição adicionada',()=>p.restr.push({d,ini,fim}))},
  rDel:b=>{const p=P(b.dataset.s);commit('Restrição removida',()=>p.restr.splice(+b.dataset.i,1))},
- aAdd:b=>{const p=P(b.dataset.s),box=b.closest('.card');const d=+box.querySelector('[data-a=d]').value,ini=r15(pm(box.querySelector('[data-a=ini]').value)),fim=r15(pm(box.querySelector('[data-a=fim]').value));if(ini==null||fim==null||fim<=ini)return toast('Horário inválido','bad');commit('Horário administrativo adicionado',()=>p.adm.push({d,ini,fim}))},
- aDel:b=>{const p=P(b.dataset.s);commit('Horário administrativo removido',()=>p.adm.splice(+b.dataset.i,1))},
- covDay:b=>{covDay=+b.dataset.d;render()},
- vf:b=>{valFilter=b.dataset.c;render()},
- valAdd:b=>{const k=b.dataset.k,box=b.closest('.card');const por=box.querySelector('[data-v=por]').value.trim(),nota=box.querySelector('[data-v=nota]').value.trim();if(!por)return toast('Informe quem validou','warn');const dt=new Date();commit('Validação registrada',()=>{S.config.val[k]={por,nota,em:pad(dt.getDate())+'/'+pad(dt.getMonth()+1)+'/'+dt.getFullYear()};if(k==='cct')S.config.cct.status='verificada'})},
- valDel:b=>commit('Registro desfeito',()=>{delete S.config.val[b.dataset.k];if(b.dataset.k==='cct')S.config.cct.status='nao_verificada'}),
- addStaff:b=>{EDIT_CARGO=b.dataset.c;editStaff(null)},editStaff:b=>{EDIT_CARGO=null;editStaff(b.dataset.s)},eSave,
- togStaff:b=>{const p=P(b.dataset.s);commit(p.ativo?`${p.nome} desativada — histórico mantido`:`${p.nome} reativada`,()=>{p.ativo=!p.ativo})},
- ferAdd:()=>{const d=$('#ferD').value,n=$('#ferN').value.trim();if(!d||!n)return toast('Informe data e nome','warn');const ab=$('#ferA').value==='1';commit('Feriado adicionado',()=>{S.config.feriados.push({d,n,aberta:ab,ini:ab?r15(pm($('#ferI').value)):null,fim:ab?r15(pm($('#ferF').value)):null});S.config.feriados.sort((a,b)=>a.d<b.d?-1:1)})},
- ferDel:b=>commit('Feriado removido',()=>S.config.feriados.splice(+b.dataset.i,1)),
- tplAdd:()=>commit('Modelo adicionado',()=>S.config.tpl.push({id:uid(),nome:'Novo turno',ini:660,fim:1140,brk:60,bi:900,dias:[0,1,2,3,4,5]})),
- tplDel:b=>{if(S.config.tpl.length<=1)return toast('Mantenha ao menos um modelo','warn');commit('Modelo removido',()=>S.config.tpl.splice(+b.dataset.i,1))},
- cmp:b=>{cmpSel=b.dataset.v;render();$('#cmpBox').scrollIntoView({behavior:'smooth'})},
- restore:b=>{const v=S.versions.find(z=>z.id===b.dataset.v);commit(`Versão “${v.label}” restaurada`,()=>{if(wkShifts(v.wk).length)addVersion('Antes de restaurar',v.wk,wkShifts(v.wk));setWeek(v.wk,JSON.parse(JSON.stringify(v.shifts)));S.cur=v.wk})},
- verDel:b=>commit('Versão excluída (desfazer disponível)',()=>{S.versions=S.versions.filter(z=>z.id!==b.dataset.v);if(cmpSel===b.dataset.v)cmpSel=null}),
+ cOff:()=>{const{sid,d}=CELL;closeModal();setOff(sid,d,false)},
+ gen:genGo,
+ mode:b=>{mode=b.dataset.m;swapSel=null;render()},
+ cell:b=>cellClick(b.dataset.s,+b.dataset.d),
+ saveNow:()=>{const sh=wkShifts(S.cur);if(!sh.length)return toast('A semana está vazia','warn');const t=new Date();commit(`Escala salva às ${pad(t.getHours())}:${pad(t.getMinutes())}`,()=>addVersion('Salva em '+stamp(Date.now()),S.cur,sh,true))},
+ pal:b=>{palette=b.dataset.t;render()},
+ pset:b=>{const p=P(b.dataset.s),d=+b.dataset.d;const t=palette==='none'?null:palette;if((p.pref[d].t||null)===t)return;commit(null,()=>{p.pref[d]={t,f:false}});toast(`${p.nome} · ${DAYS[d]}: ${t?PREFI[t][2]:'sem preferência'}`)},
+ rename:b=>openRename(b.dataset.s),
+ renSave:b=>{const n=$('#rnNome').value.trim();if(!n)return toast('Informe o nome','warn');const p=P(b.dataset.s);closeModal();commit('Nome atualizado',()=>{p.nome=n})},
+ deact:b=>{const p=P(b.dataset.s);closeModal();commit(`${p.nome} desativada — escalas anteriores mantidas`,()=>{p.ativo=false})},
+ react:b=>{const p=P(b.dataset.s);commit(`${p.nome} reativada`,()=>{p.ativo=true})},
+ addVend:()=>{const id=uid();commit('Vendedora adicionada',()=>S.staff.push({id,nome:'Nova vendedora',cargo:'vendedora',ativo:true,contrato:null,minOp:35,maxH:null,dias:[1,1,1,1,1,1,1],restr:[],adm:[],pref:Array.from({length:7},()=>({t:null,f:false})),consec:true,dom:true,fer:true,art386:true,h824:false,obs:'',contaCob:true}));openRename(id)},
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f){if(b.dataset.act!=='ovClose')e.preventDefault();f(b,e)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').innerHTML)closeModal();if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();e.shiftKey?doRedo():doUndo()}});
-document.addEventListener('change',e=>{
- const t=e.target;
- if(t.dataset.pf){const p=P(t.dataset.s);commit('Preferência atualizada',()=>{p[t.dataset.pf]=t.checked});return}
- if(t.dataset.cf){const C=S.config,k=t.dataset.cf,i=+t.dataset.i;const ok=commit('Configuração salva',()=>{
-  if(k==='o'||k==='c'){const v=pm(t.value);if(v==null)throw new Error('horário inválido');const o=[...C.open[i]];o[k==='o'?0:1]=r15(v);if(o[1]<=o[0])throw new Error('fechamento precisa ser depois da abertura');C.open[i]=o}
-  else if(k==='min'){const v=Math.round(+t.value);if(!(v>=1))throw new Error('mínimo inválido');C.minCov=v}
-  else if(k==='mm')C.mgrMode=t.value;else if(k==='pf')C.pesos.forte=+t.value;else if(k==='pm')C.pesos.moderada=+t.value;else if(k==='px')C.pesos.flex=+t.value;
-  else if(k==='local')C.cct.local=t.value.trim();else if(k==='cdist')C.cct.distribui=t.checked;else if(k==='cfer')C.cct.feriados=t.checked;else if(k==='ccomp')C.cct.compensatorio=t.checked;else if(k==='dom')C.domMode=t.value;else if(k==='cnotas')C.cct.notas=t.value});return}
- if(t.dataset.tp){const tp=S.config.tpl[+t.dataset.i],k=t.dataset.tp;commit('Modelo atualizado',()=>{if(k==='nome')tp.nome=t.value.trim()||tp.nome;else if(k==='brk')tp.brk=+t.value;else if(k==='dias')tp.dias=t.value==='w'?[0,1,2,3,4,5]:t.value==='s'?[6]:[0,1,2,3,4,5,6];else{const v=pm(t.value);if(v==null)throw new Error('horário inválido');tp[k]=r15(v);if(tp.fim<=tp.ini)throw new Error('fim antes do início')}});return}
-});
 $('#fileIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const txt=await f.text();e.target.value='';closeModal();importData(txt)});
-function route(){const h=location.hash.slice(1);tab=TABS.some(t=>t[0]===h)?h:'visao';render()}
-window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
+function route(){const h=location.hash.slice(1);tab=TABS.some(t=>t[0]===h)?h:'escala';render()}
+window.addEventListener('hashchange',()=>{swapSel=null;route();window.scrollTo(0,0)});
 if(firstRun&&!wkShifts(S.cur).length){try{setWeek(S.cur,generate(S.cur));addVersion('Gerada automaticamente',S.cur,wkShifts(S.cur))}catch(e){}saveLocal()}
 route();
 initRemote();
