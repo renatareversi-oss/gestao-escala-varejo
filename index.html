@@ -278,6 +278,7 @@ function seed(){
   config:{open:[[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[840,1200]],minCov:2,mgrMode:'gerente_conta',pesos:{forte:3,moderada:2,flex:1},tpl,
    cct:{local:'',status:'nao_verificada',distribui:false,feriados:false,compensatorio:false,notas:''},domMode:'ambas',
    feriados:[{d:'2026-12-25',n:'Natal',aberta:false,ini:null,fim:null},{d:'2027-01-01',n:'Confraternização Universal',aberta:false,ini:null,fim:null}],val:{}}};
+ s.seed=true;
  return s;
 }
 function migrate(s){
@@ -289,40 +290,79 @@ function migrate(s){
  s.weeks=s.weeks||{};s.versions=s.versions||[];
  (s.staff||[]).forEach(p=>{for(const k of ['restr','adm'])p[k]=p[k]||[];p.pref=p.pref||Array.from({length:7},()=>({t:null,f:false}));p.dias=p.dias||[1,1,1,1,1,1,1];if(p.contaCob==null)p.contaCob=true;if(p.art386==null)p.art386=true});
  if(!s.cur)s.cur=d.cur;
+ if(s.seed==null)s.seed=false;
+ if(s.config.cct.status==='verificada'&&!s.config.val.cct)s.config.cct.status='nao_verificada';
  return s;
 }
 
 /* ================= persistência ================= */
-const LS='escala-loja-v1';
-let S, firstRun=false, remote={st:'loc',at:null,ref:null,ready:false};
+const LS='escala-loja-v1',LSB='escala-loja-copia-seguranca';
+let S, firstRun=false, remote={ref:null,ready:false,busy:false,conf:null};
 try{const raw=localStorage.getItem(LS);if(raw)S=migrate(JSON.parse(raw))}catch(e){S=null}
 if(!S){S=seed();firstRun=true}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S));return true}catch(e){return false}}
+/* Cópia de segurança: guardada antes de qualquer substituição (conta→navegador ou navegador→conta). */
+function backup(label,json){try{localStorage.setItem(LSB,JSON.stringify({label,at:Date.now(),json}));return true}catch(e){return false}}
+function getBackup(){try{const r=localStorage.getItem(LSB);return r?JSON.parse(r):null}catch(e){return null}}
 let rTimer=null;
 function save(){S.updatedAt=Date.now();const ok=saveLocal();if(!ok)setSv('loc','Não foi possível salvar neste navegador — exporte um backup');queueRemote()}
 function queueRemote(){if(!remote.ready)return;clearTimeout(rTimer);rTimer=setTimeout(pushRemote,1200)}
+const stamp=t=>{const d=new Date(t);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
 async function pushRemote(){
- if(!remote.ref)return;
- const json=JSON.stringify(S);
- if(json.length>900000){setSv('loc','Dados grandes demais para a conta — salvo só neste navegador');return}
- try{await remote.ref.set({json,updatedAt:S.updatedAt});remote.at=new Date();setSv('ok','Salvo na sua conta às '+pad(remote.at.getHours())+':'+pad(remote.at.getMinutes()))}
- catch(e){setSv('loc','Salvo só neste navegador (conta indisponível)')}
+ if(!remote.ref||!remote.ready)return;
+ if(remote.busy){queueRemote();return}
+ remote.busy=true;const prevBase=S.remoteBase;
+ try{
+  /* Nunca sobrescreve às cegas: confere se a conta mudou desde a última sincronização deste navegador. */
+  const snap=await remote.ref.get();
+  if(snap.metadata&&snap.metadata.fromCache){setTimeout(queueRemote,5000);return}
+  const r=snap.exists?snap.data():null;
+  if(r&&r.json&&(r.updatedAt||0)!==(S.remoteBase||0)){remote.ready=false;showConflict(r);return}
+  const ts=S.updatedAt||Date.now();S.remoteBase=ts;
+  const json=JSON.stringify(S);
+  if(json.length>900000){S.remoteBase=prevBase;setSv('loc','Dados grandes demais para a conta — salvo só neste navegador');return}
+  await remote.ref.set({json,updatedAt:ts});saveLocal();
+  setSv('ok','Salvo na sua conta às '+stamp(Date.now()).slice(6));
+ }catch(e){S.remoteBase=prevBase;setSv('loc','Salvo só neste navegador (conta indisponível)')}
+ finally{remote.busy=false}
 }
 function setSv(cls,txt){const el=$('#sv');el.className='sv '+cls;el.querySelector('span').textContent=txt}
+function loadRemote(r){
+ if(!S.seed)backup('Dados deste navegador antes de carregar a conta',JSON.stringify(S));
+ S=migrate(JSON.parse(r.json));S.remoteBase=r.updatedAt||0;S.seed=false;
+ undo.length=0;redo.length=0;saveLocal();remote.ready=true;remote.conf=null;render();
+ setSv('ok','Sincronizado com sua conta');toast('Dados da sua conta carregados');
+}
+function summary(st){const w=Object.values(st.weeks||{}).filter(x=>x.shifts&&x.shifts.length).length;return`${(st.staff||[]).length} pessoas · ${w} semana${w===1?'':'s'} com escala · alterado em ${st.updatedAt?stamp(st.updatedAt):'—'}`}
+function showConflict(r){
+ remote.conf=r;remote.ready=false;
+ setSv('loc','Sincronização pausada: escolha qual versão manter');
+ let rs=null;try{rs=JSON.parse(r.json)}catch(e){}
+ openModal('Dados diferentes na conta e neste navegador',`<p>Os dados salvos na sua conta mudaram desde a última vez que este navegador sincronizou, e este navegador também tem alterações. Escolha qual versão manter. A outra fica guardada como cópia de segurança, que pode ser exportada em Configurações.</p>
+ <div class="chk"><b>Na sua conta:</b> ${esc(rs?summary(rs):'conteúdo ilegível')}</div>
+ <div class="chk"><b>Neste navegador:</b> ${esc(summary(S))}${S.seed?' (dados de exemplo)':''}</div>
+ <p class="note">Enquanto você não escolher, nada é enviado para a conta.</p>`,
+ `<button class="btn" data-act="conflLocal">${ic('save')}Manter os deste navegador</button><button class="btn pri" data-act="conflRemote">${ic('down')}Usar os da conta</button>`);
+}
 async function initRemote(){
  if(typeof window.claude==='undefined'||!window.claude.use){setSv('loc','Salvo só neste navegador');return}
- let timer=setTimeout(()=>{if(!remote.ready)setSv('loc','Salvo só neste navegador (conta não respondeu)')},10000);
+ let timer=setTimeout(()=>{if(!remote.ready&&!remote.conf)setSv('loc','Salvo só neste navegador (conta não respondeu)')},10000);
  try{
   const db=await claude.use('db');const user=await claude.use('user');
   if(!db||!user){clearTimeout(timer);setSv('loc','Salvo só neste navegador');return}
   const id=await user.id();
   remote.ref=db.collection('data/users/'+id).doc('estado');
-  const snap=await remote.ref.get();
+  let snap=await remote.ref.get();
+  if(snap.metadata&&snap.metadata.fromCache){await new Promise(f=>setTimeout(f,3000));snap=await remote.ref.get()}
   clearTimeout(timer);
-  if(snap.exists){const r=snap.data();if(r&&r.json){const rs=migrate(JSON.parse(r.json));if((rs.updatedAt||0)>(S.updatedAt||0)){S=rs;saveLocal();render();toast('Dados mais recentes carregados da sua conta')}}}
-  remote.ready=true;
-  setSv('ok','Sincronizado com sua conta');
-  if(!firstRun&&(!snap.exists||(snap.data()?.updatedAt||0)<(S.updatedAt||0)))queueRemote();
+  if(snap.metadata&&snap.metadata.fromCache){setSv('loc','Salvo só neste navegador (conta não confirmou os dados)');return}
+  const r=snap.exists?snap.data():null;
+  if(!r||!r.json){remote.ready=true;setSv('ok','Conta conectada');if(!S.seed)queueRemote();return}
+  const ru=r.updatedAt||0,base=S.remoteBase||0;
+  const localChanged=!S.seed&&(S.updatedAt||0)>base;
+  if(ru===base){remote.ready=true;setSv('ok','Sincronizado com sua conta');if(localChanged)queueRemote();return}
+  if(!localChanged){loadRemote(r);return}
+  showConflict(r);
  }catch(e){clearTimeout(timer);setSv('loc','Salvo só neste navegador (conta indisponível)')}
 }
 
@@ -332,10 +372,10 @@ function commit(label,fn){
  const snap=JSON.stringify(S);
  try{const r=fn();if(r===false)return false}catch(e){S=JSON.parse(snap);toast('Não foi possível: '+e.message,'bad');return false}
  undo.push(snap);if(undo.length>80)undo.shift();redo.length=0;
- save();render();if(label)toast(label);return true;
+ S.seed=false;save();render();if(label)toast(label);return true;
 }
-function doUndo(){if(!undo.length)return toast('Nada para desfazer nesta sessão','warn');redo.push(JSON.stringify(S));S=JSON.parse(undo.pop());save();render();toast('Alteração desfeita')}
-function doRedo(){if(!redo.length)return toast('Nada para refazer','warn');undo.push(JSON.stringify(S));S=JSON.parse(redo.pop());save();render();toast('Alteração refeita')}
+function doUndo(){if(!undo.length)return toast('Nada para desfazer nesta sessão','warn');redo.push(JSON.stringify(S));const rb=S.remoteBase;S=JSON.parse(undo.pop());S.remoteBase=rb;save();render();toast('Alteração desfeita')}
+function doRedo(){if(!redo.length)return toast('Nada para refazer','warn');undo.push(JSON.stringify(S));const rb=S.remoteBase;S=JSON.parse(redo.pop());S.remoteBase=rb;save();render();toast('Alteração refeita')}
 
 /* ================= modelo ================= */
 const P=id=>S.staff.find(p=>p.id===id);
@@ -373,7 +413,21 @@ function prefSat(p,d,x,day){
 }
 const restrHit=(p,d,x)=>p.restr.find(r=>r.d===d&&r.ini<x.fim&&r.fim>x.ini);
 function availDay(p,day){return !day.closed&&p.dias[day.d]&&!(p.pref[day.d]&&p.pref[day.d].t==='unav')&&!(day.d===6&&!p.dom)&&!(day.fer&&!p.fer)}
-function sundayWorked(pid,wk){const w=S.weeks[wk];if(!w)return undefined;return w.shifts.some(x=>x.s===pid&&x.d===6)}
+function sundayWorked(pid,wk){const w=S.weeks[wk];if(!w||!w.shifts.length)return undefined;return w.shifts.some(x=>x.s===pid&&x.d===6)}
+/* Sequências entre semanas: dia trabalhado soma; feriado sem trabalho não zera (não é repouso semanal); folga comum zera. */
+function runsFor(pid,wk,curSh){
+ const seq=[];
+ [[-7,addD(wk,-7)],[0,wk],[7,addD(wk,7)]].forEach(([o,w])=>{const known=o===0||(S.weeks[w]&&S.weeks[w].shifts.length>0);const wiX=o===0?weekInfo(wk):weekInfo(w);
+  for(let d=0;d<7;d++)seq.push({cur:o===0,d,iso:addD(w,d),w:o===0?!!curSh[d]:known?S.weeks[w].shifts.some(x=>x.s===pid&&x.d===d):null,fer:!!wiX.days[d].fer})});
+ const out=[];let wd=0,cd=0,st=null,inCur=false,firstCur=null;
+ const flush=()=>{if(inCur&&(wd>=7||cd>=7))out.push({wd,cd,a:st,b:seq[endI].iso,d:firstCur});};
+ let endI=0;
+ for(let i=0;i<seq.length;i++){const x=seq[i];
+  if(x.w===null||(x.w===false&&!x.fer)){flush();wd=0;cd=0;st=null;inCur=false;firstCur=null;continue}
+  if(st===null)st=x.iso;cd++;if(x.w)wd++;endI=i;if(x.cur&&!inCur){inCur=true;firstCur=x.d}}
+ flush();
+ return out;
+}
 function hasConsec(sh){for(let d=0;d<6;d++)if(!sh[d]&&!sh[d+1])return true;return false}
 function histCounts(pid,wk,n){
  const c={dom:0,sab:0,ab:0,fe:0,sem:0};
@@ -437,9 +491,12 @@ function validate(A){
    else if(h<p.contrato*60)add('info','Contratual','L-IRR',`${nm}: ${hh(p.contrato*60-h)} abaixo do contrato — o salário não pode ser reduzido`,p.id);
    if(p.minOp!=null&&p.minOp!==''&&+p.minOp>+p.contrato&&!V['div_'+p.id])add('pendente','Contratual','K-CONTR',`${nm}: mínimo operacional (${p.minOp}h) maior que o contrato (${p.contrato}h) — validar`,p.id)}
   if(p.minOp!=null&&p.minOp!==''&&h<p.minOp*60)add('alerta','Operacional','O-MIN',`${nm}: ${hh(h)} — abaixo do mínimo operacional de ${p.minOp}h`,p.id);
-  const offs=Q.sh.filter(z=>!z).length;
+  const offs=Q.sh.filter((z,d)=>!z&&!wi.days[d].fer).length;
+  if(offs<wi.rest&&wi.days.some((dd,d)=>dd.fer&&!Q.sh[d]))add('info','Legal','L-DSR',`${nm}: o feriado sem trabalho não conta como repouso semanal`,p.id);
   if(offs<wi.rest){if(wi.rest===2&&C.cct.compensatorio)add('alerta','Coletiva','L-DSR',`${nm}: ${offs} folga na semana — o regime compensatório coletivo exige média de 2 por semana no mês; conferir o mês`,p.id);
    else add('erro','Legal','L-DSR',`${nm}: ${offs} folga${offs===1?'':'s'} na semana; exigido${wi.rest===2?'s':''} ${wi.rest}`,p.id)}
+  const sq=runsFor(p.id,A.wk,Q.sh);
+  sq.forEach(r=>add(r.wd>=7?'erro':'pendente','Legal','L-7D',r.wd>=7?`${nm}: ${r.wd} dias seguidos de trabalho (${fmtD(r.a)} a ${fmtD(r.b)}) — o repouso precisa vir até o 7º dia`:`${nm}: ${r.cd} dias seguidos sem repouso semanal (${fmtD(r.a)} a ${fmtD(r.b)}), contando feriado — conferir`,p.id,r.d));
   if(p.consec&&offs>=2&&!hasConsec(Q.sh))add('info','Preferência','P-CONS',`${nm}: folgas não consecutivas`,p.id);
   for(let d=0;d<6;d++){const a=Q.sh[d],b=Q.sh[d+1];if(a&&b&&1440-a.fim+b.ini<660)add('erro','Legal','L-INTER',`${nm}: só ${hh(1440-a.fim+b.ini)} de descanso entre ${DAYS[d]} e ${DAYS[d+1]} (mínimo 11h)`,p.id,d+1)}
   const pv=wkShifts(addD(A.wk,-7)).find(x=>x.s===p.id&&x.d===6);if(pv&&Q.sh[0]&&1440-pv.fim+Q.sh[0].ini<660)add('erro','Legal','L-INTER',`${nm}: menos de 11h entre o domingo anterior e segunda`,p.id,0);
@@ -449,7 +506,8 @@ function validate(A){
    if((m==='ambas'||m==='lei10101')&&p1===true&&p2===true)add('erro','Legal','L-DOM',`${nm}: terceiro domingo seguido — o repouso deve coincidir com domingo ao menos 1 vez a cada 3 semanas`,p.id,6);
    if(p1===undefined||(m!=='art386'&&p2===undefined))add('pendente','Legal','L-DOM',`${nm}: trabalha no domingo e falta histórico das semanas anteriores para conferir o revezamento`,p.id,6)}
  });
- if(C.cct.status!=='verificada')add('pendente','Coletiva','C-CCT',`Convenção/acordo coletivo ${C.cct.local?'de '+C.cct.local+' ':''}não verificado: pode trazer regras mais favoráveis (domingos, feriados, compensação, distribuição das 42h)`);
+ if(!S.weeks[addD(A.wk,-7)]||!S.weeks[addD(A.wk,-7)].shifts.length)add('pendente','Legal','L-7D','Semana anterior sem escala salva: a sequência de dias trabalhados na virada da semana não foi conferida');
+ if(!V.cct)add('pendente','Coletiva','C-CCT',`Convenção/acordo coletivo ${C.cct.local?'de '+C.cct.local+' ':''}não verificado: pode trazer regras mais favoráveis (domingos, feriados, compensação, distribuição das 42h)`);
  if(wi.trans&&!V.transicao)add('pendente','Legal','L-SEM','Semana de transição: até 15/12/2026 vale 44h e a partir de 16/12/2026, 42h e dois repousos. O sistema aplica o limite menor e exige dois repousos — confirmar o critério');
  if(!V.domingo)add('pendente','Legal','L-DOM',`Interpretação de domingos em aberto: art. 386 CLT (revezamento quinzenal para empregadas) e Lei 10.101/2000 (1 domingo a cada 3 semanas). Aplicando: ${{ambas:'as duas (mais protetiva)',art386:'só art. 386',lei10101:'só Lei 10.101'}[C.domMode]}`);
  if(usesMgr&&!V.gerente62)add('pendente','Legal','L-62','Gerente: confirmar se está sujeita a controle de jornada ou enquadrada no art. 62, II da CLT');
@@ -489,6 +547,9 @@ function generate(wk,keepFixed=true){
  const hist=ppl.map(p=>histCounts(p.id,wk,8));
  const prevSun=ppl.map(p=>[sundayWorked(p.id,addD(wk,-7)),sundayWorked(p.id,addD(wk,-14))]);
  const prevSunSh=ppl.map(p=>wkShifts(addD(wk,-7)).find(x=>x.s===p.id&&x.d===6));
+ const ferD=wi.days.map(dd=>!!dd.fer);
+ const edge=(pid,w,fromEnd)=>{const ws=S.weeks[w];if(!ws||!ws.shifts.length)return 0;const wiX=weekInfo(w);let n=0;for(let k=0;k<7;k++){const d=fromEnd?6-k:k;const on=ws.shifts.some(x=>x.s===pid&&x.d===d);if(on)n++;else if(!wiX.days[d].fer)break}return n};
+ const tailPrev=ppl.map(p=>edge(p.id,addD(wk,-7),true)),headNext=ppl.map(p=>edge(p.id,addD(wk,7),false));
  const N=ppl.length;
  if(!N)return cur.filter(x=>x.fix);
  const nS=wi.days.map(day=>day.closed?0:(day.c-day.o)/15);
@@ -498,10 +559,11 @@ function generate(wk,keepFixed=true){
   for(let d=0;d<7;d++){const a=cnt[d];a.fill(0);for(let i=0;i<N;i++){const o=opts[i][d][sel[i][d]];if(o&&!o.off)for(const k of o.sl)a[k]++}for(let k=0;k<a.length;k++)if(a[k]<min)c+=(min-a[k])*1000}
   const bal=[0,0,0,0];
   for(let i=0;i<N;i++){const p=ppl[i];let h=0,offs=0,ab=0,fe=0;const row=[];
-   for(let d=0;d<7;d++){const o=opts[i][d][sel[i][d]];row.push(o);c+=o.pp||0;if(o.off){offs++;continue}h+=o.w;c+=o.fer;if(o.k==='open'||o.k==='both')ab++;if(o.k==='close'||o.k==='both')fe++}
+   for(let d=0;d<7;d++){const o=opts[i][d][sel[i][d]];row.push(o);c+=o.pp||0;if(o.off){if(!ferD[d])offs++;continue}h+=o.w;c+=o.fer;if(o.k==='open'||o.k==='both')ab++;if(o.k==='close'||o.k==='both')fe++}
    if(h>wi.lim*60)c+=(h-wi.lim*60)*60;
    if(p.maxH)c+=Math.max(0,h-p.maxH*60)*50;
    if(offs<wi.rest)c+=(wi.rest-offs)*(C.cct.compensatorio?4000:20000);
+   {let run=tailPrev[i],mx=0;for(let d=0;d<7;d++){if(!row[d].off)run++;else if(!ferD[d]){mx=Math.max(mx,run);run=0}}mx=Math.max(mx,run+headNext[i]);if(mx>=7)c+=(mx-6)*20000}
    if(p.minOp)c+=Math.max(0,p.minOp*60-h)*7;
    if(p.contrato){c+=Math.max(0,h-p.contrato*60)*25;c+=Math.max(0,p.contrato*60-h)*2}
    if(p.consec&&offs>=2){let ok=false;for(let d=0;d<6;d++)if(row[d].off&&row[d+1].off)ok=true;if(!ok)c+=150}
@@ -565,6 +627,7 @@ const RULES=[
  {id:'L-DIA',cat:'Legal',t:'Jornada diária normal',f:'CF art. 7º, XIII; CLT art. 58; liminar STF ADIs 8041/8042 (Min. Flávio Dino, 12/11/2026)',v:'8h; até 8h24 em 5 dias só na fase de 42h',c:'8h24 só se não houver norma coletiva sobre a distribuição das 42h e se ativado por pessoa. Liminar com mérito pendente no Plenário.',st:'Liminar — validar',u:L_STF},
  {id:'L-HE',cat:'Legal',t:'Horas extras',f:'CLT art. 59; CF art. 7º, XVI',v:'Vigente',c:'Até 2h por dia, com acordo; adicional mínimo de 50%. Divisores 210 (42h) e 200 (40h) pela Portaria 2.041/2026.',st:'Vigente',u:L_CLT},
  {id:'L-INTRA',cat:'Legal',t:'Intervalo intrajornada',f:'CLT art. 71',v:'Vigente',c:'Acima de 6h: 1h a 2h. De 4h a 6h: 15 min. Intervalo não conta como trabalho.',st:'Vigente',u:L_CLT},
+ {id:'L-7D',cat:'Legal',t:'Repouso até o 7º dia',f:'CF art. 7º, XV; Lei 605/1949 art. 1º; OJ 410 da SDI-1 do TST (jurisprudência)',v:'Vigente',c:'Repouso semanal concedido depois do 7º dia seguido de trabalho é irregular. Conferido entre semanas salvas; feriado não conta como repouso.',st:'Vigente',u:null},
  {id:'L-INTER',cat:'Legal',t:'Descanso entre jornadas',f:'CLT art. 66',v:'Vigente',c:'Mínimo de 11h consecutivas entre duas jornadas.',st:'Vigente',u:L_CLT},
  {id:'L-DSR',cat:'Legal',t:'Repouso semanal',f:'EC 141/2026; Portaria MTE 2.041/2026; Lei 605/1949; CLT art. 67',v:'1 repouso até 15/12/2026 · 2 repousos desde 16/12/2026',c:'Regime compensatório só por instrumento coletivo, com média de 2 repousos por semana no mês.',st:'Vigente',u:L_PORT},
  {id:'L-DOM',cat:'Legal',t:'Domingos',f:'Lei 10.101/2000 art. 6º, par. único; Portaria 2.041/2026 §4º; CLT art. 386',v:'Vigente',c:'Comércio: repouso no domingo ao menos 1 vez a cada 3 semanas. Empregadas: revezamento quinzenal (art. 386). Interpretação conjunta a validar.',st:'Conflito — validar',u:L_10101},
@@ -582,6 +645,7 @@ const RULES=[
  {id:'P-PREF',cat:'Preferência',t:'Preferências por dia',f:'Cartões de preferência',v:'—',c:'Critério de otimização com pesos; não é proibição.',st:'Otimização',u:null},
  {id:'P-CONS',cat:'Preferência',t:'Folgas consecutivas',f:'Cadastro',v:'—',c:'Buscada quando possível.',st:'Otimização',u:null}];
 const QUESTS=[
+ {k:'cct',t:'Convenção ou acordo coletivo da localidade',d:'Conferir a convenção do comércio varejista/shopping do município (e eventual acordo da empresa): domingos, feriados, compensação, banco de horas e distribuição das 42h. Registre quem conferiu; as opções de convenção em Configurações só devem ser marcadas depois disso.'},
  {k:'domingo',t:'Domingos: art. 386 CLT × Lei 10.101/2000',d:'O art. 386 prevê revezamento quinzenal para empregadas que trabalham aos domingos; a Lei 10.101/2000 e a Portaria 2.041/2026 exigem repouso no domingo ao menos 1 vez a cada 3 semanas no comércio. O sistema aplica a regra escolhida em Configurações (padrão: as duas). Fontes secundárias divergem sobre como a retificação da Portaria (DOU 25/11/2026) tratou o tema.'},
  {k:'transicao',t:'Semana que atravessa 16/12/2026',d:'Até 15/12 vale 44h e um repouso; a partir de 16/12, 42h e dois repousos. O sistema usa o limite menor e exige dois repousos na semana de transição.'},
  {k:'gerente62',t:'Enquadramento da gerente',d:'Confirmar se a gerente tem controle de jornada ou se enquadra no art. 62, II da CLT.'},
@@ -620,7 +684,7 @@ function rVisao(A,wi){
    <p>${(S.config.mgrMode==='gerente_conta'?cap.sup:cap.supV)>=cap.dem?'A equipe é suficiente em número de turnos; a distribuição ainda depende de pausas e preferências.':'<b style="color:var(--acc)">A equipe não basta para a cobertura mínima em todos os horários.</b> Opções: contar a gerente na cobertura, reforçar a equipe, rever o mínimo em horários de pouco movimento ou, se houver convenção coletiva, um regime compensatório.'}</p></div>
   <div class="card"><h3>Base jurídica</h3>
    <p>Fase: <b>${wi.trans?'transição (44h até 15/12, 42h a partir de 16/12)':wi.lim+'h semanais'}</b>. Normas verificadas em ${VERIF}: EC 141/2026, Decreto 13.173/2026, Portaria MTE 2.041/2026 (retificada em 25/11/2026), liminar do STF nas ADIs 8041/8042, CLT, Lei 605/1949 e Lei 10.101/2000.</p>
-   <p>Convenção coletiva: <b>${S.config.cct.status==='verificada'?'verificada':'não verificada'}</b>${S.config.cct.local?' ('+esc(S.config.cct.local)+')':' — informe a localidade em Configurações'}.</p>
+   <p>Convenção coletiva: <b>${S.config.val.cct?'verificada por '+esc(S.config.val.cct.por)+' em '+esc(S.config.val.cct.em):'não verificada'}</b>${S.config.cct.local?' ('+esc(S.config.cct.local)+')':' — informe a localidade em Configurações'}.</p>
    <p class="note">O sistema aponta conflitos e pendências; não substitui a validação de um profissional jurídico ou do sindicato.</p></div>
  </div>
  <h3 style="margin-top:22px">Principais pontos</h3>
@@ -772,7 +836,7 @@ function rVal(A,wi){
  <h3 style="margin-top:24px">Pontos que exigem validação externa</h3>
  <div class="grid2">${QUESTS.map(q=>{const v=V[q.k];return`<div class="card"><h3>${esc(q.t)}</h3><p style="font-size:15px">${esc(q.d)}</p>${v?`<p><span class="sev info">Registrado</span> por ${esc(v.por)} em ${esc(v.em)}${v.nota?' — '+esc(v.nota):''}</p><button class="btn sm" data-act="valDel" data-k="${q.k}">${ic('undo')}Desfazer registro</button>`:`<div class="frow"><input placeholder="Validado por" data-v="por" data-k="${q.k}" aria-label="Validado por"><input placeholder="Observação" data-v="nota" data-k="${q.k}" aria-label="Observação"></div><button class="btn sm" data-act="valAdd" data-k="${q.k}" style="margin-top:8px">${ic('check')}Registrar validação</button>`}</div>`}).join('')}</div>
  <h3 style="margin-top:24px">Regras aplicadas</h3>
- <div class="card"><table class="stack"><thead><tr><th>Origem</th><th>Regra</th><th>Fonte</th><th>Vigência</th><th>Condição de aplicação</th><th>Situação</th></tr></thead><tbody>${RULES.map(r=>`<tr><td>${r.cat}</td><td><b>${esc(r.t)}</b></td><td class="src">${r.u?`<a href="${r.u}" target="_blank" rel="noopener">${esc(r.f)}</a>`:esc(r.f)}</td><td>${esc(r.v)}</td><td>${esc(r.c)}</td><td>${esc(r.id==='C-CCT'&&S.config.cct.status==='verificada'?'Verificada':r.st)}</td></tr>`).join('')}</tbody></table>
+ <div class="card"><table class="stack"><thead><tr><th>Origem</th><th>Regra</th><th>Fonte</th><th>Vigência</th><th>Condição de aplicação</th><th>Situação</th></tr></thead><tbody>${RULES.map(r=>`<tr><td>${r.cat}</td><td><b>${esc(r.t)}</b></td><td class="src">${r.u?`<a href="${r.u}" target="_blank" rel="noopener">${esc(r.f)}</a>`:esc(r.f)}</td><td>${esc(r.v)}</td><td>${esc(r.c)}</td><td>${esc(r.id==='C-CCT'&&S.config.val.cct?'Verificada':r.st)}</td></tr>`).join('')}</tbody></table>
  <p class="note">Última verificação das normas: ${VERIF}. Parte das fontes consultadas é secundária (escritórios e imprensa jurídica); o texto da Portaria retificada e a decisão do STF devem ser conferidos no DOU e no portal do STF. Ainda pendem o julgamento de mérito das ADIs 8041/8042 e a ADI 8051 (CNI) contra o Decreto 13.173/2026 e a Portaria 2.041/2026. Fontes: <a href="${L_EC}" target="_blank" rel="noopener">EC 141/2026</a> · <a href="${L_DEC}" target="_blank" rel="noopener">Decreto e Portaria (resumo)</a> · <a href="${L_PORT}" target="_blank" rel="noopener">Portaria 2.041/2026</a> · <a href="${L_STF}" target="_blank" rel="noopener">Liminar STF</a> · <a href="${L_CLT}" target="_blank" rel="noopener">CLT</a> · <a href="${L_605}" target="_blank" rel="noopener">Lei 605/1949</a> · <a href="${L_10101}" target="_blank" rel="noopener">Lei 10.101/2000</a></p></div>`;
 }
 
@@ -823,7 +887,7 @@ function rConfig(A,wi){
   <h3 style="margin-top:14px">Pesos das preferências</h3><div class="frow"><label class="fld"><span>⭐ Forte</span><input type="number" min="0" max="10" data-cf="pf" value="${C.pesos.forte}"></label><label class="fld"><span>Moderada</span><input type="number" min="0" max="10" data-cf="pm" value="${C.pesos.moderada}"></label><label class="fld"><span>🔄 Flexível</span><input type="number" min="0" max="10" data-cf="px" value="${C.pesos.flex}"></label></div><p class="note">🔒 Indisponibilidade não tem peso: é obrigatória.</p></div>
  <div class="card"><h3>Convenção coletiva e regras legais</h3>
   <label class="fld"><span>Localidade da loja (município/UF)</span><input data-cf="local" value="${esc(C.cct.local)}" placeholder="Ex.: Campinas/SP"></label>
-  <label class="fld"><span>Situação da convenção/acordo coletivo</span><select data-cf="cst"><option value="nao_verificada" ${C.cct.status!=='verificada'?'selected':''}>Não verificada</option><option value="verificada" ${C.cct.status==='verificada'?'selected':''}>Verificada</option></select></label>
+  <p style="font-size:15px">Situação: ${C.val.cct?`<b>verificada por ${esc(C.val.cct.por)} em ${esc(C.val.cct.em)}</b>`:'<b>não verificada</b> — registre quem conferiu em <a href="#validacao">Validação</a>'}</p>
   <label class="tog"><input type="checkbox" data-cf="cdist" ${C.cct.distribui?'checked':''}> A norma coletiva regula a distribuição das 42h (desliga a regra das 8h24)</label>
   <label class="tog"><input type="checkbox" data-cf="cfer" ${C.cct.feriados?'checked':''}> A convenção autoriza trabalho em feriados</label>
   <label class="tog"><input type="checkbox" data-cf="ccomp" ${C.cct.compensatorio?'checked':''}> Há regime compensatório coletivo de repousos (média mensal)</label>
@@ -836,7 +900,7 @@ function rConfig(A,wi){
   ${C.tpl.map((t,i)=>`<tr><td><input data-tp="nome" data-i="${i}" value="${esc(t.nome)}" aria-label="Nome"></td><td><input type="time" step="900" data-tp="ini" data-i="${i}" value="${hm(t.ini)}" aria-label="Início"></td><td><input type="time" step="900" data-tp="fim" data-i="${i}" value="${hm(t.fim)}" aria-label="Fim"></td><td><select data-tp="brk" data-i="${i}" aria-label="Pausa">${[0,15,30,60,90,120].map(m=>`<option ${m===t.brk?'selected':''} value="${m}">${m} min</option>`).join('')}</select></td><td><input type="time" step="900" data-tp="bi" data-i="${i}" value="${hm(t.bi)}" aria-label="Início da pausa"></td><td><select data-tp="dias" data-i="${i}" aria-label="Dias"><option value="w" ${t.dias.length===6?'selected':''}>Seg–Sáb</option><option value="s" ${t.dias.length===1&&t.dias[0]===6?'selected':''}>Domingo</option><option value="a" ${t.dias.length===7?'selected':''}>Todos</option></select></td><td class="n">${hh(t.fim-t.ini-t.brk)}</td><td><button class="ib" data-act="tplDel" data-i="${i}" aria-label="Remover modelo" title="Remover modelo">${ic('trash')}</button></td></tr>`).join('')}</tbody></table></div><button class="btn sm" data-act="tplAdd">${ic('plus')}Novo modelo</button></div>
  <div class="card" style="grid-column:1/-1"><h3>Dados e backup</h3>
   <p>Os dados ficam salvos neste navegador${remote.ready?' e na sua conta do Claude (privados: só você os vê)':''}. ${remote.ready?'Outro dispositivo logado na mesma conta carrega a versão mais recente ao abrir.':'Sem a conta disponível, eles não passam para outros dispositivos — exporte um backup.'} O desfazer vale só para esta sessão aberta.</p>
-  <div class="rl"><button class="btn" data-act="export">${ic('down')}Exportar backup (JSON)</button><button class="btn" data-act="import">${ic('up')}Importar backup</button><button class="btn" data-act="csv">${ic('down')}Escala da semana (CSV)</button><button class="btn ghost" data-act="reset">${ic('trash')}Restaurar dados de exemplo</button></div></div>
+  <div class="rl"><button class="btn" data-act="export">${ic('down')}Exportar backup (JSON)</button><button class="btn" data-act="import">${ic('up')}Importar backup</button><button class="btn" data-act="csv">${ic('down')}Escala da semana (CSV)</button>${getBackup()?`<button class="btn" data-act="bkExport" title="${esc(getBackup().label)}">${ic('down')}Exportar cópia de segurança (${stamp(getBackup().at)})</button>`:''}${remote.conf?`<button class="btn acc" data-act="conflShow">${ic('swap')}Resolver sincronização</button>`:''}<button class="btn ghost" data-act="reset">${ic('trash')}Restaurar dados de exemplo</button></div></div>
  </div>`;
 }
 
@@ -859,7 +923,8 @@ function compareHTML(v){
 }
 
 /* ================= ações ================= */
-function addVersion(label,wk,shifts){S.versions.push({id:uid(),label,wk,at:Date.now(),shifts:JSON.parse(JSON.stringify(shifts))});if(S.versions.length>40)S.versions.splice(0,S.versions.length-40)}
+function addVersion(label,wk,shifts,manual=false){S.versions.push({id:uid(),label,wk,at:Date.now(),manual,shifts:JSON.parse(JSON.stringify(shifts))});
+ while(S.versions.length>40){const i=S.versions.findIndex(v=>!v.manual);S.versions.splice(i<0?0:i,1)}}
 function genDialog(){
  const wi=weekInfo(S.cur);const iss=[];
  S.staff.filter(p=>p.ativo).forEach(p=>{if(p.contrato==null)iss.push(`${p.nome}: jornada contratual não informada`);else{if(p.minOp&&p.minOp>p.contrato)iss.push(`${p.nome}: mínimo operacional ${p.minOp}h maior que o contrato ${p.contrato}h`);if(p.contrato>wi.lim)iss.push(`${p.nome}: contrato ${p.contrato}h acima do limite de ${wi.lim}h`)}});
@@ -891,10 +956,14 @@ function csv(){
 function importData(txt){
  let d;try{d=JSON.parse(txt)}catch(e){return toast('Arquivo inválido: não é JSON','bad')}
  if(!d||!Array.isArray(d.staff)||typeof d.weeks!=='object'||!d.config)return toast('Arquivo não é um backup desta ferramenta','bad');
- commit('Backup importado',()=>{S=migrate(d)});
+ backup('Antes de importar backup',JSON.stringify(S));commit('Backup importado',()=>{const rb=S.remoteBase;S=migrate(d);S.remoteBase=rb});
 }
 
 const ACT={
+ conflRemote:()=>{const r=remote.conf;if(!r)return closeModal();closeModal();loadRemote(r)},
+ conflLocal:()=>{const r=remote.conf;if(!r)return closeModal();closeModal();backup('Dados da conta substituídos por este navegador',r.json);S.remoteBase=r.updatedAt||0;S.seed=false;S.updatedAt=Date.now();remote.conf=null;remote.ready=true;saveLocal();pushRemote();toast('Mantidos os dados deste navegador; os da conta viraram cópia de segurança')},
+ conflShow:()=>{if(remote.conf)showConflict(remote.conf)},
+ bkExport:()=>{const b=getBackup();if(!b)return toast('Não há cópia de segurança','warn');saveFile('escala-copia-seguranca-'+isoD(new Date(b.at))+'.json',b.json)},
  wkPrev:()=>{S.cur=addD(S.cur,-7);saveLocal();render()},wkNext:()=>{S.cur=addD(S.cur,7);saveLocal();render()},
  undo:doUndo,redo:doRedo,
  cell:b=>openCell(b.dataset.s,+b.dataset.d),
@@ -907,7 +976,7 @@ const ACT={
   closeModal();const after=analyze(S.cur).n.erro;toast(`Troca feita: ${P(sid).nome} ⇄ ${P(o).nome} (${DAYS[d]})${after>before?' — '+(after-before)+' novo(s) conflito(s)':''}`,after>before?'warn':'')},
  gen:genDialog,genGo,
  saveVer:()=>openModal('Salvar versão',`<label class="fld"><span>Nome da versão</span><input id="vNome" value="Versão de ${fmtD(S.cur)}" maxlength="60"></label>`,`<button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="saveVerGo">${ic('save')}Salvar</button>`),
- saveVerGo:()=>{const n=$('#vNome').value.trim()||'Versão';if(!wkShifts(S.cur).length){toast('A semana está vazia','warn');return}commit('Versão salva no histórico',()=>addVersion(n,S.cur,wkShifts(S.cur)));closeModal()},
+ saveVerGo:()=>{const n=$('#vNome').value.trim()||'Versão';if(!wkShifts(S.cur).length){toast('A semana está vazia','warn');return}commit('Versão salva no histórico',()=>addVersion(n,S.cur,wkShifts(S.cur),true));closeModal()},
  copyPrev:()=>{const p=wkShifts(addD(S.cur,-7));if(!p.length)return toast('A semana anterior está vazia','warn');commit('Semana anterior copiada',()=>{if(wkShifts(S.cur).length)addVersion('Antes de copiar',S.cur,wkShifts(S.cur));setWeek(S.cur,p.map(x=>({...x,id:uid()})),[])})},
  clearWeek:()=>{if(!wkShifts(S.cur).length)return toast('Nada para limpar','warn');commit('Turnos não fixados removidos (desfazer disponível)',()=>{addVersion('Antes de limpar',S.cur,wkShifts(S.cur));setWeek(S.cur,wkShifts(S.cur).filter(x=>x.fix))})},
  csv:()=>{if(!wkShifts(S.cur).length)return toast('A semana está vazia','warn');saveFile('escala-'+S.cur+'.csv',csv())},
@@ -917,7 +986,7 @@ const ACT={
  impGo:()=>{const t=$('#impTxt').value.trim();if(!t)return toast('Cole o conteúdo do backup','warn');closeModal();importData(t)},
  copyTxt:async()=>{try{await navigator.clipboard.writeText($('#cpTxt').textContent);toast('Copiado')}catch(e){const r=document.createRange();r.selectNodeContents($('#cpTxt'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Texto selecionado — use copiar do sistema','warn')}},
  reset:()=>openModal('Restaurar dados de exemplo',`<p>Isso substitui equipe, escalas, histórico e configurações pelos dados de exemplo. Exporte um backup antes se quiser guardar os atuais. Dá para desfazer enquanto esta página estiver aberta.</p>`,`<button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn acc" data-act="resetGo">${ic('trash')}Restaurar exemplo</button>`),
- resetGo:()=>{closeModal();commit('Dados de exemplo restaurados',()=>{S=seed();setWeek(S.cur,generate(S.cur))})},
+ resetGo:()=>{closeModal();backup('Antes de restaurar o exemplo',JSON.stringify(S));commit('Dados de exemplo restaurados',()=>{S=seed();setWeek(S.cur,generate(S.cur))})},
  pref:b=>{const p=P(b.dataset.s),d=+b.dataset.d,t=b.dataset.t;commit(null,()=>{const pr=p.pref[d];if(pr.t===t){pr.t=null;pr.f=false}else{pr.t=t;if(t==='unav'||t==='flex')pr.f=false}});toast(p.pref[d].t?`${p.nome} · ${DAYS[d]}: ${PREFI[p.pref[d].t][2]}`:`${p.nome} · ${DAYS[d]}: sem preferência`)},
  prefStar:b=>{const p=P(b.dataset.s),d=+b.dataset.d;commit(null,()=>{p.pref[d].f=!p.pref[d].f});toast(`${p.nome} · ${DAYS[d]}: preferência ${p.pref[d].f?'forte':'moderada'}`)},
  rAdd:b=>{const p=P(b.dataset.s),box=b.closest('.card');const d=+box.querySelector('[data-r=d]').value,ini=r15(pm(box.querySelector('[data-r=ini]').value)),fim=r15(pm(box.querySelector('[data-r=fim]').value));if(ini==null||fim==null||fim<=ini)return toast('Horário inválido','bad');commit('Restrição adicionada',()=>p.restr.push({d,ini,fim}))},
@@ -926,11 +995,11 @@ const ACT={
  aDel:b=>{const p=P(b.dataset.s);commit('Horário administrativo removido',()=>p.adm.splice(+b.dataset.i,1))},
  covDay:b=>{covDay=+b.dataset.d;render()},
  vf:b=>{valFilter=b.dataset.c;render()},
- valAdd:b=>{const k=b.dataset.k,box=b.closest('.card');const por=box.querySelector('[data-v=por]').value.trim(),nota=box.querySelector('[data-v=nota]').value.trim();if(!por)return toast('Informe quem validou','warn');const dt=new Date();commit('Validação registrada',()=>{S.config.val[k]={por,nota,em:pad(dt.getDate())+'/'+pad(dt.getMonth()+1)+'/'+dt.getFullYear()}})},
- valDel:b=>commit('Registro desfeito',()=>{delete S.config.val[b.dataset.k]}),
+ valAdd:b=>{const k=b.dataset.k,box=b.closest('.card');const por=box.querySelector('[data-v=por]').value.trim(),nota=box.querySelector('[data-v=nota]').value.trim();if(!por)return toast('Informe quem validou','warn');const dt=new Date();commit('Validação registrada',()=>{S.config.val[k]={por,nota,em:pad(dt.getDate())+'/'+pad(dt.getMonth()+1)+'/'+dt.getFullYear()};if(k==='cct')S.config.cct.status='verificada'})},
+ valDel:b=>commit('Registro desfeito',()=>{delete S.config.val[b.dataset.k];if(b.dataset.k==='cct')S.config.cct.status='nao_verificada'}),
  addStaff:b=>{EDIT_CARGO=b.dataset.c;editStaff(null)},editStaff:b=>{EDIT_CARGO=null;editStaff(b.dataset.s)},eSave,
  togStaff:b=>{const p=P(b.dataset.s);commit(p.ativo?`${p.nome} desativada — histórico mantido`:`${p.nome} reativada`,()=>{p.ativo=!p.ativo})},
- ferAdd:()=>{const d=$('#ferD').value,n=$('#ferN').value.trim();if(!d||!n)return toast('Informe data e nome','warn');const ab=$('#ferA').value==='1';commit('Feriado adicionado',()=>{S.config.feriados.push({d,n,aberta:ab,ini:ab?pm($('#ferI').value):null,fim:ab?pm($('#ferF').value):null});S.config.feriados.sort((a,b)=>a.d<b.d?-1:1)})},
+ ferAdd:()=>{const d=$('#ferD').value,n=$('#ferN').value.trim();if(!d||!n)return toast('Informe data e nome','warn');const ab=$('#ferA').value==='1';commit('Feriado adicionado',()=>{S.config.feriados.push({d,n,aberta:ab,ini:ab?r15(pm($('#ferI').value)):null,fim:ab?r15(pm($('#ferF').value)):null});S.config.feriados.sort((a,b)=>a.d<b.d?-1:1)})},
  ferDel:b=>commit('Feriado removido',()=>S.config.feriados.splice(+b.dataset.i,1)),
  tplAdd:()=>commit('Modelo adicionado',()=>S.config.tpl.push({id:uid(),nome:'Novo turno',ini:660,fim:1140,brk:60,bi:900,dias:[0,1,2,3,4,5]})),
  tplDel:b=>{if(S.config.tpl.length<=1)return toast('Mantenha ao menos um modelo','warn');commit('Modelo removido',()=>S.config.tpl.splice(+b.dataset.i,1))},
@@ -947,7 +1016,7 @@ document.addEventListener('change',e=>{
   if(k==='o'||k==='c'){const v=pm(t.value);if(v==null)throw new Error('horário inválido');const o=[...C.open[i]];o[k==='o'?0:1]=r15(v);if(o[1]<=o[0])throw new Error('fechamento precisa ser depois da abertura');C.open[i]=o}
   else if(k==='min'){const v=Math.round(+t.value);if(!(v>=1))throw new Error('mínimo inválido');C.minCov=v}
   else if(k==='mm')C.mgrMode=t.value;else if(k==='pf')C.pesos.forte=+t.value;else if(k==='pm')C.pesos.moderada=+t.value;else if(k==='px')C.pesos.flex=+t.value;
-  else if(k==='local')C.cct.local=t.value.trim();else if(k==='cst')C.cct.status=t.value;else if(k==='cdist')C.cct.distribui=t.checked;else if(k==='cfer')C.cct.feriados=t.checked;else if(k==='ccomp')C.cct.compensatorio=t.checked;else if(k==='dom')C.domMode=t.value;else if(k==='cnotas')C.cct.notas=t.value});return}
+  else if(k==='local')C.cct.local=t.value.trim();else if(k==='cdist')C.cct.distribui=t.checked;else if(k==='cfer')C.cct.feriados=t.checked;else if(k==='ccomp')C.cct.compensatorio=t.checked;else if(k==='dom')C.domMode=t.value;else if(k==='cnotas')C.cct.notas=t.value});return}
  if(t.dataset.tp){const tp=S.config.tpl[+t.dataset.i],k=t.dataset.tp;commit('Modelo atualizado',()=>{if(k==='nome')tp.nome=t.value.trim()||tp.nome;else if(k==='brk')tp.brk=+t.value;else if(k==='dias')tp.dias=t.value==='w'?[0,1,2,3,4,5]:t.value==='s'?[6]:[0,1,2,3,4,5,6];else{const v=pm(t.value);if(v==null)throw new Error('horário inválido');tp[k]=r15(v);if(tp.fim<=tp.ini)throw new Error('fim antes do início')}});return}
 });
 $('#fileIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const txt=await f.text();e.target.value='';closeModal();importData(txt)});
