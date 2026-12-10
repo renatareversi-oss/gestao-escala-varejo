@@ -107,6 +107,9 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cvt.cl{color:var(--mut);font-weight:400}
 .strip{display:flex;height:12px;border-radius:3px;overflow:hidden;gap:1px;margin-top:4px}
 .strip i{flex:1}
+.strip i.f1,.legend i.f1{box-shadow:inset 0 -4px 0 var(--kMb)}
+.fxt{background:var(--kM)}
+.dchk{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.dchk label{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 12px;border:1px solid var(--c1);border-radius:10px;cursor:pointer}
 .l0{background:var(--acc)}.l1{background:var(--c1)}.l2{background:var(--c2)}.l3{background:var(--c3)}.l4{background:var(--c4)}
 .strip i.d{background:var(--acc)}.strip i.d.l1{background:repeating-linear-gradient(45deg,var(--acc) 0 3px,var(--accs) 3px 6px)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);align-items:center;margin-top:12px}
@@ -269,7 +272,7 @@ function seed(){
   mk('v5','V5',[P('open'),P('open'),P('open'),P(),P('mid'),P(),P('off')]),
   mk('g1','Gerente',[P(),P(),P(),P(),P(),P(),P('off',true)],{cargo:'gerente',minOp:35,dias:[1,1,1,1,1,1,0],adm:[0,1,2,3,4].map(d=>({d,ini:600,fim:720})),consec:false})];
  const s={schema:1,updatedAt:0,cur:mondayOf(addD(isoD(new Date()),7)),weeks:{},versions:[],staff,
-  config:{open:[[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[840,1200]],minCov:2,mgrMode:'gerente_conta',pesos:{forte:3,moderada:2,flex:1},tpl,
+  config:{faixas:[{dias:[0,1],ini:600,fim:720},{dias:[0,1],ini:1200,fim:1320},{dias:[6],ini:960,fim:1080}],open:[[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[840,1200]],minCov:2,mgrMode:'gerente_conta',pesos:{forte:3,moderada:2,flex:1},tpl,
    cct:{local:'',status:'nao_verificada',distribui:false,feriados:false,compensatorio:false,notas:''},domMode:'ambas',
    feriados:[{d:'2026-12-25',n:'Natal',aberta:false,ini:null,fim:null},{d:'2027-01-01',n:'Confraternização Universal',aberta:false,ini:null,fim:null}],val:{}}};
  s.seed=true;
@@ -385,9 +388,12 @@ function weekInfo(wk){
  const days=[0,1,2,3,4,5,6].map(d=>{const iso=addD(wk,d);const fer=S.config.feriados.find(f=>f.d===iso);let[o,c]=S.config.open[d]||[null,null];let closed=false;
   if(fer){if(!fer.aberta)closed=true;else if(fer.ini!=null&&fer.fim!=null){o=fer.ini;c=fer.fim}}
   if(o==null||c==null||c<=o)closed=true;return{d,iso,o,c,closed,fer,ph:phaseOf(iso)}});
+ days.forEach(x=>{x.mins=x.closed?[]:Array.from({length:(x.c-x.o)/15},(_,i)=>minAt(x.d,x.o+i*15))});
  const phs=[...new Set(days.map(x=>x.ph))];
  return{wk,days,lim:Math.min(...phs),trans:phs.length>1,rest:days.some(x=>x.iso>='2026-12-16')?2:1};
 }
+/* Mínimo de pessoas em cada 15 min: o geral, ou 1 dentro das faixas cadastradas. */
+function minAt(d,t){return(S.config.faixas||[]).some(f=>f.dias.includes(d)&&t>=f.ini&&t<f.fim)?1:S.config.minCov}
 function dailyLim(p,day){return(day.ph===42&&p.h824&&!S.config.cct.distribui)?504:480}
 const countsFor=p=>p.cargo!=='gerente'||(S.config.mgrMode==='gerente_conta'&&p.contaCob);
 function covSlots(p,x,day){
@@ -441,7 +447,7 @@ function analyze(wk,shifts){
  const per={};ppl.forEach(p=>per[p.id]={p,sh:Array(7).fill(null),h:0,dias:0});
  shifts.forEach(x=>{const Q=per[x.s];if(!Q)return;Q.sh[x.d]=x;Q.h+=worked(x);Q.dias++;covSlots(Q.p,x,wi.days[x.d]).forEach(i=>{cov[x.d].c[i]++;if(Q.p.cargo!=='gerente')cov[x.d].v[i]++})});
  let tot=0,def=0,defP=0;const defDay=[0,0,0,0,0,0,0];
- cov.forEach((cv,d)=>cv.c.forEach(k=>{tot++;if(k<min){def++;defP+=min-k;defDay[d]+=15}}));
+ cov.forEach((cv,d)=>cv.c.forEach((k,i)=>{const m=wi.days[d].mins[i];tot++;if(k<m){def++;defP+=m-k;defDay[d]+=15}}));
  let pw=0,ps=0;Object.values(per).forEach(Q=>wi.days.forEach((day,d)=>{const r=prefSat(Q.p,d,Q.sh[d],day);if(r&&r.t!=='flex'){pw+=r.w;if(r.ok)ps+=r.w}}));
  const A={wk,wi,cov,per,ppl,shifts,min,defMin:def*15,defDay,covPct:tot?100*(tot-def)/tot:100,prefPct:pw?100*ps/pw:100,prefW:pw};
  A.issues=validate(A);
@@ -451,9 +457,9 @@ function analyze(wk,shifts){
 function validate(A){
  const I=[],C=S.config,V=C.val||{},{wi,per,cov,min}=A;
  const add=(sev,cat,rule,msg,s=null,d=null)=>I.push({sev,cat,rule,msg,s,d});
- wi.days.forEach((day,d)=>{if(day.closed)return;const cv=cov[d].c;let i=0;
-  while(i<cv.length){if(cv[i]<min){let j=i,lo=cv[i];while(j<cv.length&&cv[j]<min){lo=Math.min(lo,cv[j]);j++}
-   add('erro','Operacional','O-COB',`${DAYSL[d]} ${hm(day.o+i*15)}–${hm(day.o+j*15)}: ${lo} pessoa${lo===1?'':'s'} disponível para atendimento; mínimo ${min}${C.mgrMode==='so_vendedoras'?' vendedoras':''}`,null,d);i=j}else i++}});
+ wi.days.forEach((day,d)=>{if(day.closed)return;const cv=cov[d].c,M=day.mins;let i=0;
+  while(i<cv.length){if(cv[i]<M[i]){let j=i,lo=cv[i];while(j<cv.length&&cv[j]<M[j]){lo=Math.min(lo,cv[j]);j++}
+   add('erro','Operacional','O-COB',`${DAYSL[d]} ${hm(day.o+i*15)}–${hm(day.o+j*15)}: ${lo} pessoa${lo===1?'':'s'} disponível para atendimento; mínimo ${M[i]}`,null,d);i=j}else i++}});
  let usesMgr=false;
  Object.values(per).forEach(Q=>{
   const p=Q.p,nm=p.nome;if(p.cargo==='gerente'&&Q.dias)usesMgr=true;
@@ -540,7 +546,7 @@ function generate(wk,keepFixed=true){
  const cnt=wi.days.map((_,d)=>new Int16Array(nS[d]));
  function cost(sel){
   let c=0;
-  for(let d=0;d<7;d++){const a=cnt[d];a.fill(0);for(let i=0;i<N;i++){const o=opts[i][d][sel[i][d]];if(o&&!o.off)for(const k of o.sl)a[k]++}for(let k=0;k<a.length;k++)if(a[k]<min)c+=(min-a[k])*1000}
+  for(let d=0;d<7;d++){const a=cnt[d];a.fill(0);for(let i=0;i<N;i++){const o=opts[i][d][sel[i][d]];if(o&&!o.off)for(const k of o.sl)a[k]++}const M=wi.days[d].mins;for(let k=0;k<a.length;k++)if(a[k]<M[k])c+=(M[k]-a[k])*1000}
   const bal=[0,0,0,0];
   for(let i=0;i<N;i++){const p=ppl[i];let h=0,offs=0,ab=0,fe=0;const row=[];
    for(let d=0;d<7;d++){const o=opts[i][d][sel[i][d]];row.push(o);c+=o.pp||0;if(o.off){if(!ferD[d])offs++;continue}h+=o.w;c+=o.fer;if(o.k==='open')ab++;if(o.k==='close')fe++}
@@ -588,7 +594,7 @@ function placeBreaks(wk,shifts){
    const others=new Array((day.c-day.o)/15).fill(0);ds.forEach(y=>{if(y!==x)covSlots(P(y.s),y,day).forEach(k=>others[k]++)});
    let lo=x.ini+120,hi=x.fim-x.brk-120;if(hi<lo){lo=x.ini+60;hi=x.fim-x.brk-60}if(hi<lo){lo=x.ini;hi=x.fim-x.brk}
    let bestB=x.bi,bs=Infinity;
-   for(let b=r15(lo);b<=hi;b+=15){const y={...x,bi:b};const mine=new Set(covSlots(p,y,day));let defc=0,mn=99;for(let k=0;k<others.length;k++){const v=others[k]+(mine.has(k)?1:0);if(v<min)defc+=min-v;if(!mine.has(k)&&k>=(Math.max(b,day.o)-day.o)/15&&k<(b+x.brk-day.o)/15)mn=Math.min(mn,v)}
+   for(let b=r15(lo);b<=hi;b+=15){const y={...x,bi:b};const mine=new Set(covSlots(p,y,day));let defc=0,mn=99;for(let k=0;k<others.length;k++){const v=others[k]+(mine.has(k)?1:0);if(v<day.mins[k])defc+=day.mins[k]-v;if(!mine.has(k)&&k>=(Math.max(b,day.o)-day.o)/15&&k<(b+x.brk-day.o)/15)mn=Math.min(mn,v)}
     const sc=defc*1000-mn*10+Math.abs(b-x.bi)/60;if(sc<bs){bs=sc;bestB=b}}
    x.bi=bestB})}
 }
@@ -659,7 +665,7 @@ function cellHTML(A,p,d){
 function statusHTML(A){
  const rule=A.issues.filter(i=>i.sev==='erro'&&i.rule!=='O-COB').length;
  if(!A.defMin&&!rule)return`<div class="status ok">${ic('check')}Escala sem conflitos</div>`;
- const parts=[];if(A.defMin)parts.push(`${hh(A.defMin)} com menos de ${A.min} pessoas`);if(rule)parts.push(`${rule} conflito${rule>1?'s':''} de regra`);
+ const parts=[];if(A.defMin)parts.push(`${hh(A.defMin)} abaixo do mínimo de pessoas`);if(rule)parts.push(`${rule} conflito${rule>1?'s':''} de regra`);
  return`<div class="status bad">⚠ ${parts.join(' · ')}<a href="#resultado">Ver detalhes</a></div>`;
 }
 function rEscala(A,wi){
@@ -789,13 +795,15 @@ function rRes(A,wi){
  ${rows.map(r=>`<tr><td><b>${esc(r.p.nome)}</b></td><td class="n">${hh(r.Q.h)}${r.p.minOp&&r.Q.h<r.p.minOp*60?` <span class="sev alerta" title="Abaixo de ${r.p.minOp}h">&lt; ${r.p.minOp}h</span>`:''}</td><td>${r.folgas.join(', ')||'—'}</td><td class="n">${r.c.open}</td><td class="n">${r.c.mid}</td><td class="n">${r.c.close}</td><td class="n">${r.c.dom?'trabalha':'folga'}</td></tr>`).join('')}
  <tr class="tot"><td><b>Total</b></td><td class="n"><b>${hh(tot.h)}</b></td><td></td><td class="n"><b>${tot.open}</b></td><td class="n"><b>${tot.mid}</b></td><td class="n"><b>${tot.close}</b></td><td class="n"><b>${tot.dom}</b></td></tr>
  </tbody></table></div><p class="note" style="margin:8px 0 0">O turno que cobre o domingo inteiro conta só na coluna Domingo, não como abertura nem fechamento.</p></div>
- <h3 style="margin-top:22px">Cobertura · mínimo de ${A.min} vendedoras na loja</h3>
- <div class="card">${wi.days.map((day,d)=>{const its=cob.filter(i=>i.d===d);return`<div class="covd"><b>${DAYS[d]} ${fmtD(day.iso)}</b><span>${day.closed?'<span class="mut">loja fechada</span>':its.length?`<span class="bad">faltam ${hh(A.defDay[d])}</span><small>${its.map(i=>esc(i.msg.replace(/^[^ ]+ /,'').replace(/ disponível para atendimento.*$/,''))).join(' · ')}</small>`:'<span class="ok">✓ ok</span>'}</span>${day.closed?'':stripHTML(A.cov[d],A.min,day)}</div>`}).join('')}
- <div class="legend"><span><i class="l4"></i>4+ pessoas</span><span><i class="l3"></i>3</span><span><i class="l2"></i>2</span><span><i class="l0"></i>abaixo do mínimo</span></div></div>
- ${probs.length?`<details class="card" style="margin-top:16px"><summary><b>${probs.length} conflito${probs.length>1?'s':''} de regra</b>&nbsp;<span class="mut">(jornada, folgas, pausas, domingos)</span></summary>${probs.map(issueHTML).join('')}</details>`:''}
+ <h3 style="margin-top:22px">Cobertura</h3>
+ <div class="card">
+ <p style="margin:0 0 6px">Mínimo de <b>${A.min} vendedoras</b> na loja. Nas faixas abaixo, basta <b>1</b>:</p>
+ <div class="rl" style="margin-bottom:10px">${(S.config.faixas||[]).map((f,i)=>`<span class="tag fxt">${f.dias.map(d=>DAYS[d]).join(', ')} · ${hm(f.ini)}–${hm(f.fim)}<button class="ib" data-act="fxDel" data-i="${i}" aria-label="Remover faixa" title="Remover faixa">${ic('x')}</button></span>`).join('')||'<span class="mut">nenhuma faixa</span>'}<button class="btn sm" data-act="fxAdd">${ic('plus')}Adicionar faixa</button></div>${wi.days.map((day,d)=>{const its=cob.filter(i=>i.d===d);return`<div class="covd"><b>${DAYS[d]} ${fmtD(day.iso)}</b><span>${day.closed?'<span class="mut">loja fechada</span>':its.length?`<span class="bad">faltam ${hh(A.defDay[d])}</span><small>${its.map(i=>esc(i.msg.replace(/^[^ ]+ /,'').replace(/ disponível para atendimento.*$/,''))).join(' · ')}</small>`:'<span class="ok">✓ ok</span>'}</span>${day.closed?'':stripHTML(A.cov[d],A.min,day)}</div>`}).join('')}
+ <div class="legend"><span><i class="l4"></i>4+ pessoas</span><span><i class="l3"></i>3</span><span><i class="l2"></i>2</span><span><i class="l0"></i>abaixo do mínimo</span><span><i class="l2 f1"></i>faixa de 1 pessoa</span></div></div>
+ ${probs.length?`<details class="card" style="margin-top:16px"><summary><b>${probs.length} ponto${probs.length>1?'s':''} para conferir</b>&nbsp;<span class="mut">(jornada, horas, folgas, pausas, domingos)</span></summary>${probs.map(issueHTML).join('')}</details>`:''}
  <div class="rl foot"><button class="btn sm ghost" data-act="csv">${ic('down')}Exportar escala (CSV)</button><button class="btn sm ghost" data-act="export">${ic('down')}Backup</button><button class="btn sm ghost" data-act="import">${ic('up')}Importar backup</button>${getBackup()?`<button class="btn sm ghost" data-act="bkExport">${ic('down')}Cópia de segurança</button>`:''}${remote.conf?`<button class="btn sm acc" data-act="conflShow">${ic('swap')}Resolver sincronização</button>`:''}</div>`;
 }
-function stripHTML(cv,min,day){return`<div class="strip" aria-hidden="true">${cv.c.map((k,i)=>`<i class="l${Math.min(k,4)} ${k<min?'d':''}" title="${hm(day.o+i*15)}: ${k}"></i>`).join('')}</div>`}
+function stripHTML(cv,min,day){return`<div class="strip" aria-hidden="true">${cv.c.map((k,i)=>`<i class="l${Math.min(k,4)} ${k<day.mins[i]?'d':''} ${day.mins[i]<min?'f1':''}" title="${hm(day.o+i*15)}: ${k} (mín. ${day.mins[i]})"></i>`).join('')}</div>`}
 
 /* ================= ações ================= */
 function genGo(){
@@ -844,6 +852,11 @@ const ACT={
  pal:b=>{palette=b.dataset.t;render()},
  pset:b=>{const p=P(b.dataset.s),d=+b.dataset.d;const t=palette==='none'?null:palette;if((p.pref[d].t||null)===t)return;commit(null,()=>{p.pref[d]={t,f:false}});toast(`${p.nome} · ${DAYS[d]}: ${t?PREFI[t][2]:'sem preferência'}`)},
  rename:b=>openRename(b.dataset.s),
+ fxDel:b=>{const i=+b.dataset.i;commit('Faixa removida — vale o mínimo de '+S.config.minCov+' pessoas',()=>{S.config.faixas.splice(i,1)})},
+ fxAdd:()=>openModal('Faixa com mínimo de 1 pessoa',`<p class="mut">Nesses dias e horários, a escala aceita só 1 vendedora na loja.</p><div class="dchk">${DAYS.map((x,d)=>`<label><input type="checkbox" value="${d}">${x}</label>`).join('')}</div><div class="frow"><label class="fld"><span>De</span><input type="time" step="900" id="fxIni" value="10:00"></label><label class="fld"><span>Até</span><input type="time" step="900" id="fxFim" value="12:00"></label></div>`,`<button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="fxSave">${ic('check')}Adicionar</button>`),
+ fxSave:()=>{const dias=[...document.querySelectorAll('.dchk input:checked')].map(i=>+i.value);const ini=pm($('#fxIni').value),fim=pm($('#fxFim').value);
+  if(!dias.length)return toast('Escolha pelo menos um dia','warn');if(ini==null||fim==null||fim<=ini)return toast('O fim precisa ser depois do início','warn');
+  closeModal();commit('Faixa adicionada',()=>{S.config.faixas=S.config.faixas||[];S.config.faixas.push({dias,ini:r15(ini),fim:r15(fim)})})},
  renSave:b=>{const n=$('#rnNome').value.trim();if(!n)return toast('Informe o nome','warn');const p=P(b.dataset.s);closeModal();commit('Nome atualizado',()=>{p.nome=n})},
  deact:b=>{const p=P(b.dataset.s);closeModal();commit(`${p.nome} desativada — escalas anteriores mantidas`,()=>{p.ativo=false})},
  react:b=>{const p=P(b.dataset.s);commit(`${p.nome} reativada`,()=>{p.ativo=true})},

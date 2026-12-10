@@ -10,6 +10,7 @@ Três telas, só para as vendedoras:
   - Horários editados ou trocados à mão e folgas definidas ficam fixos (📌) e são mantidos quando a escala é gerada de novo; no diálogo de edição dá para soltar um horário.
   - Uma célula com conflito mostra um “!”; ao tocar nela, o diálogo explica o motivo, inclusive regras que dependem de outros dias (domingos seguidos, 11h entre jornadas, 7 dias seguidos).
 - **Preferências**: escolha um ícone (☀️ abertura, 🌤️ intermediário, 🌙 fechamento, 🏠 folga, 🔒 indisponível, 🔄 sem preferência) e toque nos dias. 🔒 é obrigatório; os outros são preferências usadas pelo gerador.
+- **Cobertura mínima**: 2 vendedoras na loja, exceto nas faixas em que 1 basta. Padrão: segunda e terça das 10h às 12h e das 20h às 22h, e domingo das 16h às 18h (janela das pausas). Com 5 vendedoras e 2 folgas por semana, é a menor combinação testada que fecha a cobertura em todas as semanas, inclusive as de Natal e Ano-Novo. As faixas são editadas no Resultado.
 - **Resultado**: horas por vendedora, folgas, aberturas, intermediários, fechamentos e domingo, além da cobertura de cada dia. O turno que cobre o domingo inteiro conta só como domingo. A tela lembra que a escala é conferida só pelas regras cadastradas e não tem aprovação jurídica.
 
 O gerador e a conferência das regras de jornada, intervalo, repouso, domingos e cobertura mínima continuam valendo. O cadastro da gerente fica guardado, mas fora da escala e da cobertura.
