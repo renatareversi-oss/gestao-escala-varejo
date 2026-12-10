@@ -246,6 +246,9 @@ const phaseOf=iso=>iso<'2026-12-16'?44:iso<'2027-12-16'?42:40;
 const worked=x=>x.fim-x.ini-(x.brk||0);
 /* Pausa sem horário marcado: só a duração, pelo tamanho do turno (CLT art. 71).
    Mais de 6h de trabalho → 1h; de 4h a 6h → 15 min; até 4h → sem pausa. */
+/* Turno de 6h: de 5h45 a 6h trabalhadas, com pausa de 15 min. */
+const is6=x=>{const w=worked(x);return w>=345&&w<=360};
+let W6=150;
 const autoBrk=(ini,fim)=>{const sp=fim-ini;return sp>375?60:sp>240?15:0};
 const PREFS=[['open','☀️','Abertura'],['mid','🌤️','Intermediário'],['close','🌙','Fechamento'],['off','🏠','Folga'],['unav','🔒','Indisponível'],['none','🔄','Sem preferência']];
 const PREFI=Object.fromEntries(PREFS.map(x=>[x[0],x]));
@@ -260,8 +263,9 @@ function seed(){
   {id:'I',nome:'Intermediário',ini:720,fim:1200,brk:60,dias:W},
   {id:'F',nome:'Fechamento',ini:840,fim:1320,brk:60,dias:W},
   {id:'FE',nome:'Fechamento estendido',ini:810,fim:1320,brk:60,dias:W},
-  {id:'AC',nome:'Abertura curta (ref. atual)',ini:600,fim:960,brk:15,dias:W},
-  {id:'FC',nome:'Fechamento curto (ref. atual)',ini:960,fim:1320,brk:15,dias:W},
+  {id:'AC',nome:'Abertura 6h',ini:600,fim:975,brk:15,dias:W},
+  {id:'I6',nome:'Intermediário 6h',ini:720,fim:1095,brk:15,dias:W},
+  {id:'FC',nome:'Fechamento 6h',ini:945,fim:1320,brk:15,dias:W},
   {id:'D',nome:'Domingo',ini:840,fim:1200,brk:15,dias:SUN},
   {id:'DR',nome:'Domingo reforço (4h)',ini:960,fim:1200,brk:0,dias:SUN}];
  const P=(t=null,f=false)=>({t,f});
@@ -274,7 +278,7 @@ function seed(){
   mk('v5','V5',[P('open'),P('open'),P('open'),P(),P('mid'),P(),P('off')]),
   mk('g1','Gerente',[P(),P(),P(),P(),P(),P(),P('off',true)],{cargo:'gerente',minOp:35,dias:[1,1,1,1,1,1,0],adm:[0,1,2,3,4].map(d=>({d,ini:600,fim:720})),consec:false})];
  const s={schema:1,updatedAt:0,cur:mondayOf(addD(isoD(new Date()),7)),weeks:{},versions:[],staff,
-  config:{faixas:[{dias:[0,1],ini:600,fim:720},{dias:[0,1],ini:1200,fim:1320}],open:[[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[840,1200]],minCov:2,mgrMode:'gerente_conta',pesos:{forte:3,moderada:2,flex:1},tpl,
+  config:{faixas:[{dias:[0,1],ini:600,fim:810}],open:[[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[840,1200]],minCov:2,mgrMode:'gerente_conta',pesos:{forte:3,moderada:2,flex:1},tpl,
    cct:{local:'',status:'nao_verificada',distribui:false,feriados:false,compensatorio:false,notas:''},domMode:'ambas',
    feriados:[{d:'2026-12-25',n:'Natal',aberta:false,ini:null,fim:null},{d:'2027-01-01',n:'Confraternização Universal',aberta:false,ini:null,fim:null}],val:{}}};
  s.seed=true;
@@ -292,6 +296,9 @@ function migrate(s){
  if(s.seed==null)s.seed=false;
  (s.staff||[]).forEach(p=>p.pref.forEach(x=>{if(x&&(x.t==='flex'||x.t==='none'))x.t=null}));
  s.config.tpl=(s.config.tpl||[]).filter(t=>t.id!=='DP');
+ /* Padrão antigo (com 1 pessoa às 20h–22h) troca pelo novo, que deixa a noite com 2 ou mais. */
+ if(JSON.stringify(s.config.faixas)===JSON.stringify([{dias:[0,1],ini:600,fim:720},{dias:[0,1],ini:1200,fim:1320}]))s.config.faixas=d.config.faixas;
+ {const dt=d.config.tpl;['AC','I6','FC'].forEach(id=>{const nt=dt.find(t=>t.id===id),i=s.config.tpl.findIndex(t=>t.id===id);if(i<0)s.config.tpl.push({...nt});else Object.assign(s.config.tpl[i],{nome:nt.nome,ini:nt.ini,fim:nt.fim})})}
  const sunO=(s.config.open[6]||[840])[0];
  Object.values(s.weeks).forEach(w=>(w.shifts||[]).forEach(x=>{if(x.d===6&&sunO!=null&&x.ini<sunO&&x.fim>sunO){x.ini=sunO;if(x.tpl==='DP')x.tpl='D'}x.brk=autoBrk(x.ini,x.fim);delete x.bi}));
  (s.config.tpl||[]).forEach(t=>{t.brk=autoBrk(t.ini,t.fim);delete t.bi});
@@ -399,6 +406,7 @@ function weekInfo(wk){
  return{wk,days,lim:Math.min(...phs),trans:phs.length>1,rest:days.some(x=>x.iso>='2026-12-16')?2:1};
 }
 /* Mínimo de pessoas em cada 15 min: o geral, ou 1 dentro das faixas cadastradas. */
+const NOITE=1080;let PESO_NOITE=40;
 function minAt(d,t){return(S.config.faixas||[]).some(f=>f.dias.includes(d)&&t>=f.ini&&t<f.fim)?1:S.config.minCov}
 function dailyLim(p,day){return(day.ph===42&&p.h824&&!S.config.cct.distribui)?504:480}
 const countsFor=p=>p.cargo!=='gerente'||(S.config.mgrMode==='gerente_conta'&&p.contaCob);
@@ -548,9 +556,11 @@ function generate(wk,keepFixed=true){
  if(!N)return cur.filter(x=>x.fix);
  const nS=wi.days.map(day=>day.closed?0:(day.c-day.o)/15);
  const cnt=wi.days.map((_,d)=>new Int16Array(nS[d]));
+ /* Horário de pico: a partir das 18h, cada 15 min com menos de mínimo+1 pessoas custa PESO_NOITE. */
+ const PICO=wi.days.map(dd=>dd.closed?0:Math.max(0,(NOITE-dd.o)/15));
  function cost(sel){
   let c=0;
-  for(let d=0;d<7;d++){const a=cnt[d];a.fill(0);for(let i=0;i<N;i++){const o=opts[i][d][sel[i][d]];if(o&&!o.off)for(const k of o.sl)a[k]++}const M=wi.days[d].mins;for(let k=0;k<a.length;k++)if(a[k]<M[k])c+=(M[k]-a[k])*1000}
+  for(let d=0;d<7;d++){const a=cnt[d];a.fill(0);for(let i=0;i<N;i++){const o=opts[i][d][sel[i][d]];if(o&&!o.off)for(const k of o.sl)a[k]++}const M=wi.days[d].mins,pk=PICO[d];for(let k=0;k<a.length;k++){if(a[k]<M[k])c+=(M[k]-a[k])*1000;if(k>=pk&&a[k]<C.minCov+1)c+=(C.minCov+1-a[k])*PESO_NOITE}}
   const bal=[0,0,0,0];
   for(let i=0;i<N;i++){const p=ppl[i];let h=0,offs=0,ab=0,fe=0;const row=[];
    for(let d=0;d<7;d++){const o=opts[i][d][sel[i][d]];row.push(o);c+=o.pp||0;if(o.off){if(!ferD[d])offs++;continue}h+=o.w;c+=o.fer;if(o.k==='open')ab++;if(o.k==='close')fe++}
@@ -559,6 +569,7 @@ function generate(wk,keepFixed=true){
    if(offs<wi.rest)c+=(wi.rest-offs)*(C.cct.compensatorio?4000:20000);
    {let run=tailPrev[i],mx=0;for(let d=0;d<7;d++){if(!row[d].off)run++;else if(!ferD[d]){mx=Math.max(mx,run);run=0}}mx=Math.max(mx,run+headNext[i]);if(mx>=7)c+=(mx-6)*20000}
    if(p.minOp)c+=Math.max(0,p.minOp*60-h)*7;
+   for(let d=0;d<7;d++){const o=row[d];if(!o.off&&!is6(o))c+=W6}
    if(p.contrato){c+=Math.max(0,h-p.contrato*60)*25;c+=Math.max(0,p.contrato*60-h)*2}
    if(p.consec&&offs>=2){let ok=false;for(let d=0;d<6;d++)if(row[d].off&&row[d+1].off)ok=true;if(!ok)c+=150}
    for(let d=0;d<6;d++){const a=row[d],b=row[d+1];if(!a.off&&!b.off&&1440-a.fim+b.ini<660)c+=20000}
@@ -785,7 +796,7 @@ function rRes(A,wi){
  </tbody></table></div><p class="note" style="margin:8px 0 0">O turno que cobre o domingo inteiro conta só na coluna Domingo, não como abertura nem fechamento.</p></div>
  <h3 style="margin-top:22px">Cobertura</h3>
  <div class="card">
- <p style="margin:0 0 6px">Mínimo de <b>${A.min} vendedoras</b> na loja. Nas faixas abaixo, basta <b>1</b>:</p>
+ <p style="margin:0 0 6px">Mínimo de <b>${A.min} vendedoras</b> na loja. Depois das 18h, o gerador dá prioridade e tenta ter <b>${A.min+1}</b>. Nas faixas abaixo, basta <b>1</b>:</p>
  <div class="rl" style="margin-bottom:10px">${(S.config.faixas||[]).map((f,i)=>`<span class="tag fxt">${f.dias.map(d=>DAYS[d]).join(', ')} · ${hm(f.ini)}–${hm(f.fim)}<button class="ib" data-act="fxDel" data-i="${i}" aria-label="Remover faixa" title="Remover faixa">${ic('x')}</button></span>`).join('')||'<span class="mut">nenhuma faixa</span>'}<button class="btn sm" data-act="fxAdd">${ic('plus')}Adicionar faixa</button></div>${wi.days.map((day,d)=>{const its=cob.filter(i=>i.d===d);return`<div class="covd"><b>${DAYS[d]} ${fmtD(day.iso)}</b><span>${day.closed?'<span class="mut">loja fechada</span>':its.length?`<span class="bad">faltam ${hh(A.defDay[d])}</span><small>${its.map(i=>esc(i.msg.replace(/^[^ ]+ /,'').replace(/ disponível para atendimento.*$/,''))).join(' · ')}</small>`:'<span class="ok">✓ ok</span>'}</span>${day.closed?'':stripHTML(A.cov[d],A.min,day)}</div>`}).join('')}
  <div class="legend"><span><i class="l4"></i>4+ pessoas</span><span><i class="l3"></i>3</span><span><i class="l2"></i>2</span><span><i class="l0"></i>abaixo do mínimo</span><span><i class="l2 f1"></i>faixa de 1 pessoa</span></div></div>
  ${probs.length?`<details class="card" style="margin-top:16px"><summary><b>${probs.length} ponto${probs.length>1?'s':''} para conferir</b>&nbsp;<span class="mut">(jornada, horas, folgas, pausas, domingos)</span></summary>${probs.map(issueHTML).join('')}</details>`:''}
