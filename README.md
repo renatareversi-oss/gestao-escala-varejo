@@ -6,11 +6,13 @@ Aplicação web para planejar, gerar, editar e validar as escalas semanais de um
 
 Três telas, só para as vendedoras:
 
-- **Montar escala** (tela principal): grade com vendedoras nas linhas e dias nas colunas, mostrando horário, intervalo e folga. Tem botões para gerar a escala automaticamente, editar horários, trocar duas células, definir folga e salvar. As folgas definidas são mantidas quando a escala é gerada de novo.
+- **Montar escala** (tela principal): grade com vendedoras nas linhas e dias nas colunas. A cor de cada horário indica abertura, intermediário, fechamento ou dia todo; ☕ marca a pausa. Uma faixa no topo resume a semana (sem conflitos, ou quantas horas ficam abaixo do mínimo). Botões: gerar a escala, editar, trocar duas células e definir folga. Tudo é salvo automaticamente.
+  - Horários editados ou trocados à mão e folgas definidas ficam fixos (📌) e são mantidos quando a escala é gerada de novo; no diálogo de edição dá para soltar um horário.
+  - Uma célula com conflito mostra um “!”; ao tocar nela, o diálogo explica o motivo, inclusive regras que dependem de outros dias (domingos seguidos, 11h entre jornadas, 7 dias seguidos).
 - **Preferências**: escolha um ícone (☀️ abertura, 🌤️ intermediário, 🌙 fechamento, 🏠 folga, 🔒 indisponível, 🔄 sem preferência) e toque nos dias. 🔒 é obrigatório; os outros são preferências usadas pelo gerador.
-- **Resultado**: horas por vendedora, folgas, aberturas, intermediários e fechamentos, além da cobertura de cada dia.
+- **Resultado**: horas por vendedora, folgas, aberturas, intermediários, fechamentos e domingo, além da cobertura de cada dia. O turno que cobre o domingo inteiro conta só como domingo. A tela lembra que a escala é conferida só pelas regras cadastradas e não tem aprovação jurídica.
 
-O gerador e a conferência das regras de jornada, intervalo, repouso, domingos e cobertura mínima continuam valendo, e os conflitos aparecem com borda vermelha na grade. O cadastro da gerente fica guardado, mas fora da escala e da cobertura.
+O gerador e a conferência das regras de jornada, intervalo, repouso, domingos e cobertura mínima continuam valendo. O cadastro da gerente fica guardado, mas fora da escala e da cobertura.
 
 ## Base jurídica (verificada em 09/12/2026)
 
@@ -21,5 +23,5 @@ Parte das fontes consultadas é secundária. A convenção coletiva da localidad
 ## Onde os dados ficam
 
 - No `localStorage` do navegador.
-- Publicada como artifact do Claude, também num documento privado da conta do usuário. Antes de gravar, a ferramenta confere se a conta mudou desde a última sincronização. Se houver alterações nos dois lados, pergunta qual versão manter e guarda a outra como cópia de segurança, que pode ser exportada em Configurações.
+- Publicada como artifact do Claude, também num documento privado da conta do usuário. Antes de gravar, a ferramenta confere se a conta mudou desde a última sincronização. Se houver alterações nos dois lados, pergunta qual versão manter e guarda a outra como cópia de segurança, que pode ser baixada no rodapé da tela Resultado.
 - O desfazer vale só para a sessão aberta.
