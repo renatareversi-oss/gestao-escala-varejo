@@ -263,7 +263,6 @@ function seed(){
   {id:'AC',nome:'Abertura curta (ref. atual)',ini:600,fim:960,brk:15,dias:W},
   {id:'FC',nome:'Fechamento curto (ref. atual)',ini:960,fim:1320,brk:15,dias:W},
   {id:'D',nome:'Domingo',ini:840,fim:1200,brk:15,dias:SUN},
-  {id:'DP',nome:'Domingo com preparação',ini:825,fim:1200,brk:15,dias:SUN},
   {id:'DR',nome:'Domingo reforço (4h)',ini:960,fim:1200,brk:0,dias:SUN}];
  const P=(t=null,f=false)=>({t,f});
  const mk=(id,nome,pref,extra={})=>Object.assign({id,nome,cargo:'vendedora',ativo:true,contrato:null,minOp:35,maxH:null,dias:[1,1,1,1,1,1,1],restr:[],pref,consec:true,dom:true,fer:true,art386:true,h824:false,obs:'',adm:[],contaCob:true},extra);
@@ -292,7 +291,9 @@ function migrate(s){
  if(!s.cur)s.cur=d.cur;
  if(s.seed==null)s.seed=false;
  (s.staff||[]).forEach(p=>p.pref.forEach(x=>{if(x&&(x.t==='flex'||x.t==='none'))x.t=null}));
- Object.values(s.weeks).forEach(w=>(w.shifts||[]).forEach(x=>{x.brk=autoBrk(x.ini,x.fim);delete x.bi}));
+ s.config.tpl=(s.config.tpl||[]).filter(t=>t.id!=='DP');
+ const sunO=(s.config.open[6]||[840])[0];
+ Object.values(s.weeks).forEach(w=>(w.shifts||[]).forEach(x=>{if(x.d===6&&sunO!=null&&x.ini<sunO&&x.fim>sunO){x.ini=sunO;if(x.tpl==='DP')x.tpl='D'}x.brk=autoBrk(x.ini,x.fim);delete x.bi}));
  (s.config.tpl||[]).forEach(t=>{t.brk=autoBrk(t.ini,t.fim);delete t.bi});
  if(s.config.cct.status==='verificada'&&!s.config.val.cct)s.config.cct.status='nao_verificada';
  return s;
@@ -534,7 +535,7 @@ function generate(wk,keepFixed=true){
   if(keepFixed&&off.includes(p.id+':'+day.d))return[offO];
   const list=[offO];
   if(!availDay(p,day))return list;
-  C.tpl.forEach(t=>{if(!t.dias.includes(day.d))return;if(t.ini<day.o-30||t.fim>day.c||t.fim<=day.o)return;
+  C.tpl.forEach(t=>{if(!t.dias.includes(day.d))return;if(t.ini<day.o||t.fim>day.c||t.fim<=day.o)return;
    const x={ini:t.ini,fim:t.fim,brk:autoBrk(t.ini,t.fim),tpl:t.id};if(worked(x)>dailyLim(p,day))return;if(restrHit(p,day.d,x))return;list.push(mk(x))});
   return list}));
  const hist=ppl.map(p=>histCounts(p.id,wk,8));
