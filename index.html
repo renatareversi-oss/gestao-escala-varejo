@@ -244,6 +244,9 @@ const DAYSL=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
 const VERIF='09/12/2026';
 const phaseOf=iso=>iso<'2026-12-16'?44:iso<'2027-12-16'?42:40;
 const worked=x=>x.fim-x.ini-(x.brk||0);
+/* Pausa sem horário marcado: só a duração, pelo tamanho do turno (CLT art. 71).
+   Mais de 6h de trabalho → 1h; de 4h a 6h → 15 min; até 4h → sem pausa. */
+const autoBrk=(ini,fim)=>{const sp=fim-ini;return sp>375?60:sp>240?15:0};
 const PREFS=[['open','☀️','Abertura'],['mid','🌤️','Intermediário'],['close','🌙','Fechamento'],['off','🏠','Folga'],['unav','🔒','Indisponível'],['none','🔄','Sem preferência']];
 const PREFI=Object.fromEntries(PREFS.map(x=>[x[0],x]));
 const TABS=[['escala','Montar escala'],['preferencias','Preferências'],['resultado','Resultado']];
@@ -252,16 +255,16 @@ const TABS=[['escala','Montar escala'],['preferencias','Preferências'],['result
 function seed(){
  const W=[0,1,2,3,4,5],SUN=[6];
  const tpl=[
-  {id:'A',nome:'Abertura',ini:600,fim:1080,brk:60,bi:840,dias:W},
-  {id:'AE',nome:'Abertura estendida',ini:600,fim:1110,brk:60,bi:840,dias:W},
-  {id:'I',nome:'Intermediário',ini:720,fim:1200,brk:60,bi:930,dias:W},
-  {id:'F',nome:'Fechamento',ini:840,fim:1320,brk:60,bi:1020,dias:W},
-  {id:'FE',nome:'Fechamento estendido',ini:810,fim:1320,brk:60,bi:1020,dias:W},
-  {id:'AC',nome:'Abertura curta (ref. atual)',ini:600,fim:960,brk:15,bi:780,dias:W},
-  {id:'FC',nome:'Fechamento curto (ref. atual)',ini:960,fim:1320,brk:15,bi:1140,dias:W},
-  {id:'D',nome:'Domingo',ini:840,fim:1200,brk:15,bi:1020,dias:SUN},
-  {id:'DP',nome:'Domingo com preparação',ini:825,fim:1200,brk:15,bi:1020,dias:SUN},
-  {id:'DR',nome:'Domingo reforço (4h, cobre pausas)',ini:960,fim:1200,brk:0,bi:null,dias:SUN}];
+  {id:'A',nome:'Abertura',ini:600,fim:1080,brk:60,dias:W},
+  {id:'AE',nome:'Abertura estendida',ini:600,fim:1110,brk:60,dias:W},
+  {id:'I',nome:'Intermediário',ini:720,fim:1200,brk:60,dias:W},
+  {id:'F',nome:'Fechamento',ini:840,fim:1320,brk:60,dias:W},
+  {id:'FE',nome:'Fechamento estendido',ini:810,fim:1320,brk:60,dias:W},
+  {id:'AC',nome:'Abertura curta (ref. atual)',ini:600,fim:960,brk:15,dias:W},
+  {id:'FC',nome:'Fechamento curto (ref. atual)',ini:960,fim:1320,brk:15,dias:W},
+  {id:'D',nome:'Domingo',ini:840,fim:1200,brk:15,dias:SUN},
+  {id:'DP',nome:'Domingo com preparação',ini:825,fim:1200,brk:15,dias:SUN},
+  {id:'DR',nome:'Domingo reforço (4h)',ini:960,fim:1200,brk:0,dias:SUN}];
  const P=(t=null,f=false)=>({t,f});
  const mk=(id,nome,pref,extra={})=>Object.assign({id,nome,cargo:'vendedora',ativo:true,contrato:null,minOp:35,maxH:null,dias:[1,1,1,1,1,1,1],restr:[],pref,consec:true,dom:true,fer:true,art386:true,h824:false,obs:'',adm:[],contaCob:true},extra);
  const staff=[
@@ -272,7 +275,7 @@ function seed(){
   mk('v5','V5',[P('open'),P('open'),P('open'),P(),P('mid'),P(),P('off')]),
   mk('g1','Gerente',[P(),P(),P(),P(),P(),P(),P('off',true)],{cargo:'gerente',minOp:35,dias:[1,1,1,1,1,1,0],adm:[0,1,2,3,4].map(d=>({d,ini:600,fim:720})),consec:false})];
  const s={schema:1,updatedAt:0,cur:mondayOf(addD(isoD(new Date()),7)),weeks:{},versions:[],staff,
-  config:{faixas:[{dias:[0,1],ini:600,fim:720},{dias:[0,1],ini:1200,fim:1320},{dias:[6],ini:960,fim:1080}],open:[[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[840,1200]],minCov:2,mgrMode:'gerente_conta',pesos:{forte:3,moderada:2,flex:1},tpl,
+  config:{faixas:[{dias:[0,1],ini:600,fim:720},{dias:[0,1],ini:1200,fim:1320}],open:[[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[600,1320],[840,1200]],minCov:2,mgrMode:'gerente_conta',pesos:{forte:3,moderada:2,flex:1},tpl,
    cct:{local:'',status:'nao_verificada',distribui:false,feriados:false,compensatorio:false,notas:''},domMode:'ambas',
    feriados:[{d:'2026-12-25',n:'Natal',aberta:false,ini:null,fim:null},{d:'2027-01-01',n:'Confraternização Universal',aberta:false,ini:null,fim:null}],val:{}}};
  s.seed=true;
@@ -289,6 +292,8 @@ function migrate(s){
  if(!s.cur)s.cur=d.cur;
  if(s.seed==null)s.seed=false;
  (s.staff||[]).forEach(p=>p.pref.forEach(x=>{if(x&&(x.t==='flex'||x.t==='none'))x.t=null}));
+ Object.values(s.weeks).forEach(w=>(w.shifts||[]).forEach(x=>{x.brk=autoBrk(x.ini,x.fim);delete x.bi}));
+ (s.config.tpl||[]).forEach(t=>{t.brk=autoBrk(t.ini,t.fim);delete t.bi});
  if(s.config.cct.status==='verificada'&&!s.config.val.cct)s.config.cct.status='nao_verificada';
  return s;
 }
@@ -399,7 +404,6 @@ const countsFor=p=>p.cargo!=='gerente'||(S.config.mgrMode==='gerente_conta'&&p.c
 function covSlots(p,x,day){
  const out=[];if(day.closed||!countsFor(p))return out;
  for(let t=Math.max(x.ini,day.o);t<Math.min(x.fim,day.c);t+=15){
-  if(x.brk>0&&t>=x.bi&&t<x.bi+x.brk)continue;
   if(p.cargo==='gerente'&&p.adm.some(a=>a.d===day.d&&t>=a.ini&&t<a.fim))continue;
   out.push(Math.round((t-day.o)/15));
  }return out;
@@ -471,7 +475,6 @@ function validate(A){
    if(w>360&&x.brk<60)add('erro','Legal','L-INTRA',`${nm}: ${hh(w)} de trabalho exigem intervalo de 1h a 2h; pausa atual ${x.brk||0} min`,p.id,d);
    else if(w>240&&w<=360&&(x.brk||0)<15)add('erro','Legal','L-INTRA',`${nm}: ${hh(w)} de trabalho exigem intervalo de 15 min`,p.id,d);
    if(x.brk>120)add('alerta','Legal','L-INTRA',`${nm}: intervalo acima de 2h só com acordo escrito ou norma coletiva`,p.id,d);
-   if(x.brk>0&&(x.bi==null||x.bi<x.ini||x.bi+x.brk>x.fim))add('erro','Operacional','O-HOR',`${nm}: pausa fora do horário do turno`,p.id,d);
    if(!day.closed&&(x.ini<day.o-60||x.fim>day.c+60))add('alerta','Operacional','O-HOR',`${nm}: turno começa ou termina mais de 1h fora do funcionamento`,p.id,d);
    if(x.fim>1320)add('alerta','Legal','L-NOT',`${nm}: ${x.fim-1320} min depois das 22h — trabalho noturno (adicional e hora reduzida)`,p.id,d);
    if(!p.dias[d])add('erro','Contratual','K-DISP',`${nm}: cadastro indica que não trabalha às ${DAYSL[d].toLowerCase()}s`,p.id,d);
@@ -532,7 +535,7 @@ function generate(wk,keepFixed=true){
   const list=[offO];
   if(!availDay(p,day))return list;
   C.tpl.forEach(t=>{if(!t.dias.includes(day.d))return;if(t.ini<day.o-30||t.fim>day.c||t.fim<=day.o)return;
-   const x={ini:t.ini,fim:t.fim,brk:t.brk,bi:t.bi,tpl:t.id};if(worked(x)>dailyLim(p,day))return;if(restrHit(p,day.d,x))return;list.push(mk(x))});
+   const x={ini:t.ini,fim:t.fim,brk:autoBrk(t.ini,t.fim),tpl:t.id};if(worked(x)>dailyLim(p,day))return;if(restrHit(p,day.d,x))return;list.push(mk(x))});
   return list}));
  const hist=ppl.map(p=>histCounts(p.id,wk,8));
  const prevSun=ppl.map(p=>[sundayWorked(p.id,addD(wk,-7)),sundayWorked(p.id,addD(wk,-14))]);
@@ -583,20 +586,8 @@ function generate(wk,keepFixed=true){
   if(cc<bestC){bestC=cc;best=sel.map(r=>r.slice())}
  }
  const shifts=[];
- ppl.forEach((p,i)=>wi.days.forEach((day,d)=>{const o=opts[i][d][best[i][d]];if(o&&!o.off)shifts.push({id:o.id||uid(),s:p.id,d,ini:o.ini,fim:o.fim,brk:o.brk,bi:o.bi,tpl:o.tpl,fix:!!o.fix})}));
- placeBreaks(wk,shifts);
+ ppl.forEach((p,i)=>wi.days.forEach((day,d)=>{const o=opts[i][d][best[i][d]];if(o&&!o.off)shifts.push({id:o.id||uid(),s:p.id,d,ini:o.ini,fim:o.fim,brk:o.brk,tpl:o.tpl,fix:!!o.fix})}));
  return shifts;
-}
-function placeBreaks(wk,shifts){
- const wi=weekInfo(wk),min=S.config.minCov;
- for(let pass=0;pass<3;pass++)for(let d=0;d<7;d++){const day=wi.days[d];if(day.closed)continue;const ds=shifts.filter(x=>x.d===d);
-  ds.forEach(x=>{if(!x.brk||x.fix)return;const p=P(x.s);if(!countsFor(p))return;
-   const others=new Array((day.c-day.o)/15).fill(0);ds.forEach(y=>{if(y!==x)covSlots(P(y.s),y,day).forEach(k=>others[k]++)});
-   let lo=x.ini+120,hi=x.fim-x.brk-120;if(hi<lo){lo=x.ini+60;hi=x.fim-x.brk-60}if(hi<lo){lo=x.ini;hi=x.fim-x.brk}
-   let bestB=x.bi,bs=Infinity;
-   for(let b=r15(lo);b<=hi;b+=15){const y={...x,bi:b};const mine=new Set(covSlots(p,y,day));let defc=0,mn=99;for(let k=0;k<others.length;k++){const v=others[k]+(mine.has(k)?1:0);if(v<day.mins[k])defc+=day.mins[k]-v;if(!mine.has(k)&&k>=(Math.max(b,day.o)-day.o)/15&&k<(b+x.brk-day.o)/15)mn=Math.min(mn,v)}
-    const sc=defc*1000-mn*10+Math.abs(b-x.bi)/60;if(sc<bs){bs=sc;bestB=b}}
-   x.bi=bestB})}
 }
 
 /* ================= UI genérica ================= */
@@ -644,7 +635,7 @@ function render(){
  TABS.forEach(([k])=>{$('#t-'+k).hidden=k!==tab});
  ({escala:rEscala,preferencias:rPref,resultado:rRes})[tab](A,A.wi);
 }
-const brkTxt=x=>x.brk?`<span class="nw" title="Pausa">☕ ${hm(x.bi)}–${hm(x.bi+x.brk)}</span>`:'<span>sem pausa</span>';
+const brkTxt=x=>x.brk?`<span class="nw" title="Pausa (horário combinado na loja)">☕ ${x.brk>=60?'1h':x.brk+' min'}</span>`:'<span>sem pausa</span>';
 const pin=`<span class="fx" title="Mantido ao gerar de novo">${ic('pin')}</span>`;
 /* Regras que dependem de outros dias (não aparecem na conferência do próprio horário). */
 const CROSS=['L-DOM','L-INTER','L-7D','L-FER','L-NOT','L-SEM'];
@@ -696,7 +687,6 @@ function rEscala(A,wi){
 function shiftChecks(p,day,x){
  const out=[];const w=worked(x),dl=dailyLim(p,day);
  if(x.fim<=x.ini)out.push(['erro','O fim precisa ser depois do início']);
- if(x.brk>0&&(x.bi<x.ini||x.bi+x.brk>x.fim))out.push(['erro','O intervalo precisa ficar dentro do horário']);
  if(w>dl)out.push(['erro',`${hh(w)} trabalhadas: acima da jornada normal de ${hh(dl)}`]);
  if(w>360&&x.brk<60)out.push(['erro','Mais de 6h exige intervalo de 1h a 2h']);else if(w>240&&w<=360&&x.brk<15)out.push(['erro','Entre 4h e 6h exige intervalo de 15 min']);
  const r=restrHit(p,day.d,x);if(r)out.push(['erro',`Restrição de ${p.nome}: ${hm(r.ini)}–${hm(r.fim)}`]);
@@ -707,24 +697,22 @@ function shiftChecks(p,day,x){
 function openCell(sid,d){
  const p=P(sid),wk=S.cur,wi=weekInfo(wk),day=wi.days[d];const x=wkShifts(wk).find(z=>z.s===sid&&z.d===d);
  const o=day.closed?600:day.o,c=day.closed?1320:day.c;
- let dr=x?{...x}:{ini:o,fim:Math.min(o+480,c),brk:60,bi:o+240,fix:true};
+ let dr=x?{...x}:{ini:o,fim:Math.min(o+480,c),brk:60,fix:true};
  const tpls=S.config.tpl.filter(t=>t.dias.includes(d));
  /* Conflitos que vêm de outros dias (domingos seguidos, 11h entre jornadas, 7 dias seguidos...). */
  const cross=analyze(wk).issues.filter(i=>i.s===sid&&i.d===d&&CROSS.includes(i.rule)&&(i.sev==='erro'||i.sev==='alerta'));
  const body=`<p class="mut">${DAYSL[d]}, ${fmtDY(day.iso)} · ${day.closed?'loja fechada':'loja '+hm(day.o)+'–'+hm(day.c)}${x?'':' · hoje: folga'}</p>
  ${cross.length?`<div class="chk bad"><b>Conflito com outros dias</b><ul>${cross.map(i=>`<li>${esc(i.msg.replace(/^[^:]+: (.)/,(m,c)=>c.toUpperCase()))}</li>`).join('')}</ul></div>`:''}
  <div class="tpls">${tpls.map(t=>`<button class="tplb" data-tpl="${t.id}"><b>${esc(t.nome)}</b>${hm(t.ini)}–${hm(t.fim)}</button>`).join('')}</div>
- <div class="frow"><label class="fld"><span>Entrada</span><input type="time" step="900" id="fIni" value="${hm(dr.ini)}"></label><label class="fld"><span>Saída</span><input type="time" step="900" id="fFim" value="${hm(dr.fim)}"></label>
- <label class="fld"><span>Pausa</span><select id="fBrk">${[0,15,30,60,90,120].map(m=>`<option value="${m}" ${m===dr.brk?'selected':''}>${m?m+' min':'sem pausa'}</option>`).join('')}</select></label>
- <label class="fld"><span>Início da pausa</span><input type="time" step="900" id="fBi" value="${hm(dr.bi??dr.ini)}"></label></div>
+ <div class="frow"><label class="fld"><span>Entrada</span><input type="time" step="900" id="fIni" value="${hm(dr.ini)}"></label><label class="fld"><span>Saída</span><input type="time" step="900" id="fFim" value="${hm(dr.fim)}"></label></div>
  <div class="chk" id="fChk" aria-live="polite"></div>
  <label class="keep"><input type="checkbox" id="fFix" checked>📌 Manter este horário quando a escala for gerada de novo</label>`;
  const foot=`<button class="btn" data-act="cOff">${ic('home')}Folga</button><span style="flex:1"></span><button class="btn" data-act="mClose">${ic('x')}Cancelar</button><button class="btn pri" data-act="cSave">${ic('check')}Confirmar</button>`;
  const dlg=openModal(`${p.nome} · ${DAYSL[d]}`,body,foot,dlg=>{
-  const read=()=>{dr.ini=pm($('#fIni',dlg).value);dr.fim=pm($('#fFim',dlg).value);dr.brk=+$('#fBrk',dlg).value;dr.bi=pm($('#fBi',dlg).value)};
-  const chk=()=>{read();const box=$('#fChk',dlg);if(dr.ini==null||dr.fim==null){box.innerHTML='Informe entrada e saída.';return}const L=shiftChecks(p,day,dr);box.className='chk'+(L.some(z=>z[0]==='erro')?' bad':'');box.innerHTML=`<b>${hh(Math.max(0,worked(dr)))} trabalhadas</b> · ${KN[kindOf(dr,day)]||''}${L.length?'<ul>'+L.map(([s,m])=>`<li><span class="sev ${s}">${sevL[s]}</span> ${esc(m)}</li>`).join('')+'</ul>':' · horário dentro das regras'}`};
+  const read=()=>{dr.ini=pm($('#fIni',dlg).value);dr.fim=pm($('#fFim',dlg).value);dr.brk=dr.ini!=null&&dr.fim!=null?autoBrk(dr.ini,dr.fim):0};
+  const chk=()=>{read();const box=$('#fChk',dlg);if(dr.ini==null||dr.fim==null){box.innerHTML='Informe entrada e saída.';return}const L=shiftChecks(p,day,dr);box.className='chk'+(L.some(z=>z[0]==='erro')?' bad':'');box.innerHTML=`<b>${hh(Math.max(0,worked(dr)))} trabalhadas</b> · ☕ ${dr.brk>=60?'pausa de 1h':dr.brk?'pausa de 15 min':'sem pausa'} · ${KN[kindOf(dr,day)]||''}${L.length?'<ul>'+L.map(([s,m])=>`<li><span class="sev ${s}">${sevL[s]}</span> ${esc(m)}</li>`).join('')+'</ul>':' · horário dentro das regras'}`};
   dlg.addEventListener('input',chk);dlg.addEventListener('change',chk);
-  dlg.querySelectorAll('[data-tpl]').forEach(b=>b.addEventListener('click',()=>{const t=S.config.tpl.find(z=>z.id===b.dataset.tpl);$('#fIni',dlg).value=hm(t.ini);$('#fFim',dlg).value=hm(t.fim);$('#fBrk',dlg).value=String(t.brk);$('#fBi',dlg).value=hm(t.bi??t.ini);dr.tpl=t.id;chk()}));
+  dlg.querySelectorAll('[data-tpl]').forEach(b=>b.addEventListener('click',()=>{const t=S.config.tpl.find(z=>z.id===b.dataset.tpl);$('#fIni',dlg).value=hm(t.ini);$('#fFim',dlg).value=hm(t.fim);dr.tpl=t.id;chk()}));
   chk();
  });
  CELL={sid,d,dr,x,dlg};
@@ -732,16 +720,15 @@ function openCell(sid,d){
 let CELL=null;
 function cellSave(){
  const{sid,d,dr,x}=CELL;const dlg=CELL.dlg;
- dr.ini=pm($('#fIni',dlg).value);dr.fim=pm($('#fFim',dlg).value);dr.brk=+$('#fBrk',dlg).value;dr.bi=pm($('#fBi',dlg).value);
+ dr.ini=pm($('#fIni',dlg).value);dr.fim=pm($('#fFim',dlg).value);
  const fix=$('#fFix',dlg).checked;
  if(dr.ini==null||dr.fim==null)return toast('Informe entrada e saída','bad');
- const raw=[dr.ini,dr.fim,dr.brk?dr.bi:null];
- dr.ini=r15(dr.ini);dr.fim=r15(dr.fim);dr.bi=dr.brk?r15(dr.bi??dr.ini):null;
- const rounded=raw[0]!==dr.ini||raw[1]!==dr.fim||(raw[2]!=null&&raw[2]!==dr.bi);
+ const raw=[dr.ini,dr.fim];
+ dr.ini=r15(dr.ini);dr.fim=r15(dr.fim);dr.brk=autoBrk(dr.ini,dr.fim);
+ const rounded=raw[0]!==dr.ini||raw[1]!==dr.fim;
  if(dr.fim<=dr.ini)return toast('A saída precisa ser depois da entrada','bad');
- if(dr.brk&&(dr.bi<dr.ini||dr.bi+dr.brk>dr.fim))return toast('A pausa precisa ficar dentro do horário','bad');
  const before=analyze(S.cur).n.erro;
- commit(null,()=>{const sh=wkShifts(S.cur).filter(z=>!(z.s===sid&&z.d===d));sh.push({id:dr.id||uid(),s:sid,d,ini:dr.ini,fim:dr.fim,brk:dr.brk,bi:dr.bi,tpl:dr.tpl||null,fix});setWeek(S.cur,sh,wkOff(S.cur).filter(k=>k!==sid+':'+d))});
+ commit(null,()=>{const sh=wkShifts(S.cur).filter(z=>!(z.s===sid&&z.d===d));sh.push({id:dr.id||uid(),s:sid,d,ini:dr.ini,fim:dr.fim,brk:dr.brk,tpl:dr.tpl||null,fix});setWeek(S.cur,sh,wkOff(S.cur).filter(k=>k!==sid+':'+d))});
  closeModal();const after=analyze(S.cur).n.erro;
  const msg=(rounded?`Ajustado para ${hm(dr.ini)}–${hm(dr.fim)} (de 15 em 15 min). `:'')+(after>before?`${after-before} novo${after-before>1?'s':''} conflito${after-before>1?'s':''}`:'Horário salvo')+(fix?' · 📌 fixo':'');
  toast(msg,after>before||rounded?'warn':'');
@@ -818,9 +805,9 @@ async function saveFile(name,data){
  openModal('Copiar '+name,`<p>O download não está disponível nesta visualização. Copie o conteúdo e salve como <b>${esc(name)}</b>.</p><pre id="cpTxt">${esc(data)}</pre>`,`<button class="btn" data-act="mClose">${ic('x')}Fechar</button><button class="btn pri" data-act="copyTxt">${ic('copy')}Copiar</button>`);
 }
 function csv(){
- const wi=weekInfo(S.cur);const rows=[['Pessoa','Cargo','Dia','Data','Início','Fim','Início pausa','Pausa (min)','Horas trabalhadas']];
+ const wi=weekInfo(S.cur);const rows=[['Pessoa','Cargo','Dia','Data','Início','Fim','Pausa (min)','Horas trabalhadas']];
  const sh=wkShifts(S.cur).slice().sort((a,b)=>a.d-b.d||a.ini-b.ini);
- sh.forEach(x=>{const p=P(x.s);rows.push([p?p.nome:x.s,p?p.cargo:'',DAYSL[x.d],fmtDY(wi.days[x.d].iso),hm(x.ini),hm(x.fim),x.brk?hm(x.bi):'',x.brk,(worked(x)/60).toFixed(2).replace('.',',')])});
+ sh.forEach(x=>{const p=P(x.s);rows.push([p?p.nome:x.s,p?p.cargo:'',DAYSL[x.d],fmtDY(wi.days[x.d].iso),hm(x.ini),hm(x.fim),x.brk,(worked(x)/60).toFixed(2).replace('.',',')])});
  return '﻿'+rows.map(r=>r.map(v=>{v=String(v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\r\n');
 }
 function importData(txt){
